@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Blood</title>
+<title>NotBlood</title>
 <style>
   /* --u: one line of the game's 200-line screen, as the menu shows it. */
   :root { --u: min(calc(100vh / 256), calc(100vw / 285)); --red: #b01510; --bone: #d9cdb8; --dim: #a09483; --edge: #5a2a24; }
@@ -54,6 +54,9 @@
 
   #focus { position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; background: #000a; cursor: pointer; }
   #focus b { font-size: 24px; padding: 12px 28px; background: #000c; border: 1px solid var(--red); } #focus span { padding: 4px 10px; background: #000c; font-size: 15px; }
+  #console { position: fixed; right: 12px; top: 58px; z-index: 4; width: min(600px, calc(100vw - 24px)); background: #070303f2; border: 1px solid var(--edge); }
+  #console pre { margin: 0; padding: 10px 12px; height: min(46vh, 420px); overflow: auto; font: 13px/1.45 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-color: #5a2a24 #0000; }
+  #console input { width: 100%; font: 14px ui-monospace, monospace; color: #fff; background: #120706; border: 0; border-top: 1px solid var(--edge); padding: 10px 12px; } #console input:focus-visible { outline: 2px solid var(--bone); outline-offset: -2px; }
   #bar { position: fixed; top: 12px; right: 12px; z-index: 4; display: flex; gap: 8px; }
   #bar button { font: 14px/1.2 Georgia, serif; color: var(--bone); padding: 7px 12px; background: #000d; border: 1px solid var(--edge); cursor: pointer; } #bar button:hover { background: #32120e; }
 </style>
@@ -62,7 +65,7 @@
 <div id="stage"><canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas></div>
 <div id="menu"><canvas id="scene" aria-hidden="true"></canvas><main>
   <section id="install" hidden>
-    <h1 class="logo" id="installlogo">Blood</h1>
+    <h1 class="logo">NotBlood</h1>
     <h2 class="plate">Install the game</h2>
     <div class="panel">
       <p>Bring your own copy of Blood 1.21. It stays in this browser, so you only do this once.</p>
@@ -79,7 +82,7 @@
     <div class="items" id="installback"><button class="item" id="importback">Back</button></div>
   </section>
   <section id="home" hidden>
-    <h1 class="logo">Blood</h1>
+    <h1 class="logo">NotBlood</h1>
     <div class="items">
       <button class="item" id="play">Single player</button>
       <button class="item" id="cryptic" hidden>Cryptic Passage</button>
@@ -88,7 +91,7 @@
     </div>
   </section>
   <section id="joining" hidden>
-    <h1 class="logo">Blood</h1>
+    <h1 class="logo">NotBlood</h1>
     <div class="panel" style="width:min(380px,100%)">
       <p>You've been invited to a match.</p>
       <form onsubmit="return false" style="margin:0"><label for="gname">Your name</label><input id="gname" type="text" maxlength="15" autocomplete="off"></form>
@@ -133,7 +136,8 @@
   <footer><a href="SOURCE.md">Source and licences</a></footer>
 </main></div>
 <div id="focus" hidden><b>Click to play</b><span>Esc lets go of the mouse. Shift+Backspace opens the game menu.</span></div>
-<div id="bar" hidden><button id="fullscreen">Fullscreen</button></div>
+<div id="bar" hidden><button id="consolebtn" aria-expanded="false" hidden>Host console</button><button id="fullscreen">Fullscreen</button></div>
+<div id="console" hidden><pre id="consoleout" tabindex="0" aria-label="Console output"></pre><input id="consolein" aria-label="Command" placeholder="Type a command, or help" autocomplete="off" spellcheck="false"></div>
 <script src="peerfiles.js"></script>
 <script src="netplay.js"></script>
 <script src="files.js"></script>
@@ -158,6 +162,7 @@ function log(text) {
   console.log(text);
   nbLog.push(text);
   if (nbLog.length > 5000) nbLog.splice(0, 1000);
+  if (window.consoleLine) consoleLine(text);
 }
 function show(id) {
   for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== id;
@@ -263,11 +268,12 @@ async function readLevels(ini) {
   }
   return out;
 }
+const levelsOf = {};   // ini -> episodes
 async function fillLevels() {
   const sel = $('level');
   sel.textContent = '';
   for (const ini of ['BLOOD.INI', ...(await hasCryptic() ? ['CRYPTIC.INI'] : [])]) {
-    for (const ep of await readLevels(ini)) {
+    for (const ep of (levelsOf[ini] = await readLevels(ini))) {
       const g = document.createElement('optgroup');
       g.label = ep.title;
       for (const l of ep.levels) g.append(new Option(l.title, `${ini}|${ep.e}|${l.m}`));
@@ -370,6 +376,8 @@ $('start').onclick = () => {
   const args = ['-server', String(guests.length + 1), '-auto', '-mp_mode', $('mode').value, '-mp_level', e, m, '-mp_dudes', $('dudes').value, '-mp_weaps', '1', '-mp_items', '2'];
   if ($('frags').value) args.push('-mp_score', $('frags').value);
   if ($('time').value && !coop) args.push('-mp_time', $('time').value);
+  hosting.ini = ini;
+  hostConsole();
   run(args, { ini, name: cleanName($('hname').value), net: hosting.net }).catch(fail);
 };
 $('lobbyback').onclick = () => { if (!players.size || confirm('Close the lobby? Everyone in it will be disconnected.')) location.href = location.pathname; };
@@ -455,13 +463,14 @@ function loadScript(src) {
 // within limits (it draws in software). It draws any shape undistorted, but
 // below 4:3 its status bar no longer fits, and it refuses anything under
 // 640x400, so those windows get bars instead.
+let maxLines = Number(params.get('lines')) || 1440;
 const NARROWEST = 4 / 3, WIDEST = 32 / 9, MAX_PIXELS = 3440 * 1440;
 function renderSize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const ww = Math.max(1, innerWidth), wh = Math.max(1, innerHeight);
   const r = Math.min(WIDEST, Math.max(NARROWEST, ww / wh));
   let h = Math.min(wh, ww / r) * dpr;   // the largest picture of that shape that fits
-  h = Math.min(h, Number(params.get('lines')) || 1440, Math.sqrt(MAX_PIXELS / r));
+  h = Math.min(h, maxLines, Math.sqrt(MAX_PIXELS / r));
   h = Math.max(480, Math.round(h / 2) * 2);
   return [Math.round(h * r / 2) * 2, h];
 }
@@ -479,6 +488,25 @@ addEventListener('resize', () => {
   resizeTimer = setTimeout(() => { if (window.nb) nb._nb_resize(...renderSize()); }, 200);
 });
 
+// The game draws in software, so a big window can be too much for a slower
+// computer: frames that miss the display's beat halve the frame rate. If that
+// keeps happening, draw fewer lines.
+const pace = { frames: 0, work: 0, slow: 0 };
+setInterval(() => {
+  const s = window.nb && nb.nbScreen;
+  if (!s || document.hidden || params.has('lines')) { pace.frames = 0; return; }
+  const n = s.frames - pace.frames, ms = (s.work - pace.work) / n;
+  const first = !pace.frames;
+  pace.frames = s.frames; pace.work = s.work;
+  if (first || n < 20) return;
+  pace.slow = ms > 14 ? pace.slow + 1 : 0;   // a 60 Hz display allows 16.7
+  if (pace.slow < 3 || canvas.height <= 720) return;
+  pace.slow = 0;
+  maxLines = Math.max(720, Math.round(canvas.height * 0.85));
+  log(`[page] a frame takes ${ms.toFixed(1)} ms: drawing ${maxLines} lines instead of ${canvas.height}`);
+  nb._nb_resize(...renderSize());
+}, 2000);
+
 const CFG = '/home/blood/.config/notblood/notblood.cfg';
 function setConfig(FS, section, values) {
   let text = '';
@@ -491,9 +519,15 @@ function setConfig(FS, section, values) {
   }
   FS.writeFile(CFG, text);
 }
+// The engine runs on from browser callbacks, where its errors would otherwise
+// only reach the browser's console.
+addEventListener('unhandledrejection', (e) => { if (window.nb && !leaving && e.reason instanceof WebAssembly.RuntimeError) crashed(e.reason); });
+addEventListener('error', (e) => { if (window.nb && !leaving && e.error instanceof WebAssembly.RuntimeError) crashed(e.error); });
+function crashed(e) { window.nb = null; fail(new Error('The game crashed: ' + e.message)); }
 let leaving = false;
 async function run(args, { ini, name, net }) {
   waiting('Starting', 'Loading the game…');
+  if (!document.createElement('canvas').getContext('webgl2')) throw new Error("This browser can't show the game: WebGL 2 is off or missing. Try turning on hardware acceleration in its settings.");
   const [pk3] = await Promise.all([fetch('notblood.pk3' + V).then((r) => { if (!r.ok) throw new Error(`notblood.pk3: HTTP ${r.status}`); return r.arrayBuffer(); }), loadScript('notblood.js' + V)]);
   let Module;
   Module = await createNotBlood({
@@ -515,6 +549,8 @@ async function run(args, { ini, name, net }) {
   FS.mkdirTree('/blood');
   for (const [file, blob] of await bloodFiles.all()) FS.writeFile('/blood/' + file.toUpperCase(), new Uint8Array(await blob.arrayBuffer()), { canOwn: true });
   FS.writeFile('/blood/notblood.pk3', new Uint8Array(pk3));
+  // NotBlood's own style, rather than asking which one on the first run.
+  setConfig(FS, 'Setup', { FirstLaunch: 0 });
   const [w, h] = renderSize();
   setConfig(FS, 'Screen Setup', { ScreenWidth: w, ScreenHeight: h, ScreenMode: 0, ScreenBPP: 8 });
   FS.chdir('/blood');   // the engine looks for the game where it starts
@@ -541,6 +577,68 @@ function gameEnded(code) {
   });
 }
 
+// ---- The host's console -----------------------------------------------
+const MODES = { coop: 0, bloodbath: 1, teams: 2 }, MONSTERS = { none: 0, yes: 1, respawn: 2 };
+const command = (line) => nb && nb.ccall('nb_command', null, ['string'], [line]);
+// Anything left at -1 stays as it is.
+const match = ({ mode = -1, e = -1, m = -1, limit = -1, time = -1, monsters = -1 }) => command(`match ${mode} ${e} ${m} ${limit} ${time} ${monsters}`);
+function hostConsole() {
+  const out = $('consoleout'), input = $('consolein'), lines = [], past = [];
+  let at = 0;
+  const say = (text) => {
+    const low = out.scrollTop + out.clientHeight > out.scrollHeight - 30;
+    for (const l of String(text).split('\n')) lines.push(l);
+    if (lines.length > 400) lines.splice(0, 100);
+    if (!$('console').hidden) { out.textContent = lines.join('\n'); if (low) out.scrollTop = out.scrollHeight; }
+  };
+  window.consoleLine = (t) => { const l = t.replace(/^\s*[\d.]+s\s+\w+\|\s?/, ''); if (l.trim()) say(l); };
+  const levels = () => levelsOf[hosting.ini].flatMap((ep) => ep.levels.map((l) => ({ e: ep.e, m: l.m, title: l.title, ep: ep.title })));
+  const number = (v, max) => { if (!/^\d+$/.test(v) || Number(v) > max) throw new Error(`Give a number from 0 to ${max}. 0 means no limit.`); return Number(v); };
+  const choice = (v, of) => { if (!(v in of)) throw new Error(`Choose one of: ${Object.keys(of).join(', ')}.`); return of[v]; };
+  const commands = {
+    help: ['', 'this list', () => Object.entries(commands).map(([n, [a, h]]) => `${(n + ' ' + a).padEnd(34)} ${h}`).join('\n') + '\nLevel and rule changes restart the match for everyone. Anything else goes to the game\'s own console.'],
+    levels: ['', 'all levels, with their numbers', () => { let ep = ''; return levels().map((l, i) => (l.ep !== ep ? `${ep = l.ep}\n` : '') + `  ${i + 1}  ${l.title}`).join('\n'); }],
+    level: ['<number or name>', 'change the level', (v) => {
+      const all = levels(), l = /^\d+$/.test(v) ? all[v - 1] : all.find((x) => x.title.toLowerCase() === v) || all.find((x) => v && x.title.toLowerCase().includes(v));
+      if (!l) throw new Error('No such level. Type levels for the list.');
+      match(l); return `Changing to ${l.title}.`; }],
+    restart: ['', 'start this level again', () => { match({}); return 'Restarting.'; }],
+    mode: ['bloodbath | teams | coop', 'change the game', (v) => { match({ mode: choice(v, MODES) }); return 'Changing the game.'; }],
+    frags: ['<number>', 'frag limit, or lives in co-op', (v) => { match({ limit: number(v, 255) }); return 'Limit set.'; }],
+    time: ['<minutes>', 'time limit', (v) => { match({ time: number(v, 60) }); return 'Time limit set.'; }],
+    monsters: ['none | yes | respawn', 'monsters', (v) => { match({ monsters: choice(v, MONSTERS) }); return 'Monsters set.'; }],
+    players: ['', 'who is here', () => ['You', ...[...players.values()].map((p) => p.name)].join('\n')],
+    kick: ['<name>', 'remove a player', (v) => {
+      const g = [...players].find(([, p]) => p.name.toLowerCase() === v);
+      if (!g) throw new Error('No player by that name. Type players for the list.');
+      g[0].ch.pc.close(); g[0].ch.lobby.close(); return `Removed ${g[1].name}.`; }],
+    say: ['<text>', 'message everyone', (v, raw) => { if (!raw) throw new Error('Say what?'); command('say ' + raw.replace(/[";]/g, '')); return ''; }],
+    fps: ['on | off', 'frame rate in the corner', (v) => { command('r_showfps ' + choice(v, { off: 0, on: 1 })); return ''; }],
+  };
+  for (const t of ['keydown', 'keypress', 'keyup']) input.addEventListener(t, (e) => e.stopPropagation());   // not for the game
+  input.onkeydown = (e) => {
+    if (e.key === 'Escape') { toggle(false); e.preventDefault(); }
+    if (e.key === 'ArrowUp' && at > 0) { input.value = past[--at]; e.preventDefault(); }
+    if (e.key === 'ArrowDown') { at = Math.min(past.length, at + 1); input.value = past[at] || ''; e.preventDefault(); }
+    if (e.key !== 'Enter' || !input.value.trim()) return;
+    const line = input.value.trim(), name = line.split(/\s+/)[0].toLowerCase(), raw = line.slice(name.length).trim();
+    past.push(line); at = past.length; input.value = '';
+    say('> ' + line);
+    try {
+      if (commands[name]) { const t = commands[name][2](raw.toLowerCase(), raw); if (t) say(t); } else command(line);
+    } catch (err) { say(err.message); }
+    out.scrollTop = out.scrollHeight;
+  };
+  const toggle = (open) => {
+    $('console').hidden = !open;
+    $('consolebtn').setAttribute('aria-expanded', open);
+    if (open) { out.textContent = lines.join('\n'); out.scrollTop = out.scrollHeight; input.focus(); } else $('consolebtn').focus();
+  };
+  $('consolebtn').hidden = false;
+  $('consolebtn').onclick = () => toggle($('console').hidden);
+  say('Type help for the commands.');
+}
+
 // ---- Mouse, keys, fullscreen ------------------------------------------
 // The game has the player's input while `engaged`. It captures the mouse
 // itself, except in its menus. Esc outside a menu is the browser's way to
@@ -554,6 +652,7 @@ function updateFocus() {
 }
 function engage() {
   engaged = true;
+  $('console').hidden = true;
   unlockedAt = performance.now();
   canvas.focus();
   nb._nb_away(0);
@@ -603,7 +702,7 @@ setInterval(() => {
 }, 100);
 for (const t of ['keydown', 'keypress']) addEventListener(t, (e) => {
   if (!window.nb || !e.isTrusted) return;
-  if (!engaged) { e.stopPropagation(); return; }
+  if (!engaged) { if (!e.target.closest('input')) e.stopPropagation(); return; }
   // Browsers keep Esc while the mouse is captured, so this opens the menu.
   if (t === 'keydown' && e.key === 'Backspace' && e.shiftKey) {
     e.stopPropagation(); e.preventDefault();

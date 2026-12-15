@@ -17,7 +17,7 @@ EMSDK_DIR = "$PIXI_PROJECT_ROOT/../qcde-claude/.emsdk"
 
 [tasks]
 configure = """bash -c 'source $EMSDK_DIR/emsdk_env.sh >/dev/null 2>&1 && \
-  emcmake cmake -S . -B build/client -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  emcmake cmake -S . -B build/client -G Ninja -DCMAKE_BUILD_TYPE=Release $NB_CMAKE \
   -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache'"""
 build = { cmd = "bash -c 'source $EMSDK_DIR/emsdk_env.sh >/dev/null 2>&1 && ninja -k 0 -C build/client'", depends-on = ["configure"] }
 # Assembles the whole site in build/site (a checkout of gh-pages) and serves
@@ -39,7 +39,7 @@ cxx-compiler = "*"
 
 [feature.unpack.tasks]
 build-innoextract = """test -d build/innoextract || git clone -q --depth 1 https://github.com/dscharrer/innoextract build/innoextract;
-  cmake -S build/innoextract -B build/innoextract/out -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_PREFIX_PATH=$CONDA_PREFIX &&
+  cmake -S build/innoextract -B build/innoextract/out -G Ninja -DCMAKE_BUILD_TYPE=Release $NB_CMAKE -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_PREFIX_PATH=$CONDA_PREFIX &&
   ninja -C build/innoextract/out innoextract"""
 
 [environments]

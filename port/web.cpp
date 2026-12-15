@@ -4,6 +4,7 @@
 
 EM_JS(void, js_show, (const uint8_t *pix, int w, int h, const uint8_t *pal, float gamma, float contrast, float saturation), {
     let s = Module.nbScreen;
+    const began = performance.now();
     if (!s) {
         const canvas = Module.canvas;
         const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: true });
@@ -27,7 +28,7 @@ EM_JS(void, js_show, (const uint8_t *pix, int w, int h, const uint8_t *pal, floa
         gl.uniform1i(gl.getUniformLocation(p, 'pal'), 1);
         gl.bindVertexArray(gl.createVertexArray());
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-        s = Module.nbScreen = { gl, w: 0, h: 0, frames: 0, gcs: gl.getUniformLocation(p, 'gcs') };
+        s = Module.nbScreen = { gl, w: 0, h: 0, frames: 0, work: 0, gcs: gl.getUniformLocation(p, 'gcs') };
     }
     const gl = s.gl, canvas = gl.canvas;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -43,6 +44,8 @@ EM_JS(void, js_show, (const uint8_t *pix, int w, int h, const uint8_t *pal, floa
     gl.uniform3f(s.gcs, gamma, contrast, saturation);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     s.frames++;
+    if (Module.nbLast) s.work += performance.now() - Module.nbLast;   // ms spent on frames, for the console's fps line
+    s.upload = performance.now() - began;
 });
 
 // Browsers stop display frames for hidden tabs and slow page timers to one a
@@ -69,11 +72,13 @@ EM_ASYNC_JS(void, js_breathe, (), {
 });
 
 static double lastYield;
+unsigned web_turns = 1;
 
 void web_ShowFrame(const uint8_t *pixels, int w, int h, const uint8_t *palette, float gamma, float contrast, float saturation)
 {
     if (pixels) js_show(pixels, w, h, palette, gamma, contrast, saturation);
     js_next_frame();
+    web_turns++;
     lastYield = emscripten_get_now();
 }
 
@@ -81,6 +86,7 @@ void web_Yield(void)
 {
     if (emscripten_get_now() - lastYield < 8) return;
     js_breathe();
+    web_turns++;
     lastYield = emscripten_get_now();
 }
 

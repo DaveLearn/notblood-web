@@ -1,7 +1,7 @@
 # notblood-web
 
-Blood (1997) in the browser: [NotBlood](https://github.com/clipmove/NotBlood)
-compiled to WebAssembly, with peer-to-peer multiplayer joined by an invite link.
+[NotBlood](https://github.com/clipmove/NotBlood), for playing Blood (1997), in the
+browser: compiled to WebAssembly, with peer-to-peer multiplayer joined by an invite link.
 
 Blood itself is not included. Players supply the files (a folder, a zip, or GOG's
 Linux download as it comes) from their own copy of
@@ -21,6 +21,8 @@ from `../qcde-claude/.emsdk` (change `EMSDK_DIR` in `pixi.toml` to use another).
 
 To unpack a GOG installer: `pixi run -e unpack build-innoextract`, then run
 `build/innoextract/out/innoextract` on it.
+
+To profile: `NB_CMAKE=-DPROFILE=ON pixi run build` keeps function names.
 
 ## How it fits together
 

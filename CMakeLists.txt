@@ -36,11 +36,15 @@ set_source_files_properties(${XMP} PROPERTIES COMPILE_DEFINITIONS
   "HAVE_ROUND;LIBXMP_CORE_PLAYER;LIBXMP_NO_PROWIZARD;LIBXMP_NO_DEPACKERS;BUILDING_STATIC")
 set(PORTS --use-port=sdl2)
 # -fno-strict-aliasing and friends match the engine's own build.
-target_compile_options(notblood PRIVATE ${PORTS} -O2 -w -funsigned-char -fno-strict-aliasing -fno-threadsafe-statics
+target_compile_options(notblood PRIVATE ${PORTS} -O3 -flto -w -funsigned-char -fno-strict-aliasing -fno-threadsafe-statics
   $<$<COMPILE_LANGUAGE:CXX>:-fexceptions>)
 # The game's menus, network waits and main loop all block, so Asyncify lets
 # them hand control back to the browser.
-target_link_options(notblood PRIVATE ${PORTS} -O2 -fexceptions -sASYNCIFY -sASYNCIFY_STACK_SIZE=262144 -sSTACK_SIZE=4MB
+target_link_options(notblood PRIVATE ${PORTS} -O3 -flto -fexceptions -sASYNCIFY -sASYNCIFY_STACK_SIZE=262144 -sSTACK_SIZE=4MB
   -sMODULARIZE -sEXPORT_NAME=createNotBlood -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH -sINITIAL_MEMORY=256MB
   -sFORCE_FILESYSTEM -sINVOKE_RUN=0 -sEXIT_RUNTIME=0 -lidbfs.js
-  -sEXPORTED_RUNTIME_METHODS=FS,IDBFS,callMain,ENV -sEXPORTED_FUNCTIONS=_main,_malloc,_free)
+  -sEXPORTED_RUNTIME_METHODS=FS,IDBFS,callMain,ENV,ccall -sEXPORTED_FUNCTIONS=_main,_malloc,_free)
+option(PROFILE "Keep function names, for profiling" OFF)
+if(PROFILE)
+  target_link_options(notblood PRIVATE --profiling-funcs)
+endif()

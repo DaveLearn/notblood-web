@@ -120,7 +120,11 @@ int enet_socket_receive(ENetSocket, ENetAddress *address, ENetBuffer *buffers, s
 int enet_socketset_select(ENetSocket, ENetSocketSet *, ENetSocketSet *, enet_uint32) { return -1; }
 int enet_socket_wait(ENetSocket, enet_uint32 *condition, enet_uint64 timeout)
 {
-    if (!js_have_packet() && timeout) js_wait_packet((double)timeout);
+    if (!js_have_packet() && timeout)
+    {
+        js_wait_packet((double)timeout);
+        web_turns++;
+    }
     *condition = js_have_packet() ? ENET_SOCKET_WAIT_RECEIVE : ENET_SOCKET_WAIT_NONE;
     return 0;
 }

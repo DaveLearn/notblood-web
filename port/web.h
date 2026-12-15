@@ -12,6 +12,8 @@ void web_Yield(void);
 bool web_InMatch(void);
 // Tells the page that the game has ended: 0 as asked, 3 because the match is over.
 void web_Ended(int code);
+// Counts the times the browser has had a turn.
+extern unsigned web_turns;
 // A connected player that the page says has gone, or null.
 struct _ENetHost;
 struct _ENetPeer;
