@@ -1,0 +1,46 @@
+[workspace]
+name = "notblood-web"
+description = "Blood (NotBlood) in the browser, with peer-to-peer multiplayer"
+channels = ["conda-forge"]
+platforms = ["linux-64"]
+
+[dependencies]
+cmake = ">=3.28"
+ninja = "*"
+python = "3.12.*"
+git = "*"
+ccache = ">=4.14.4,<5"
+
+[activation.env]
+# Emscripten 7.0.5, installed by the qz-web checkout next door.
+EMSDK_DIR = "$PIXI_PROJECT_ROOT/../qcde-claude/.emsdk"
+
+[tasks]
+configure = """bash -c 'source $EMSDK_DIR/emsdk_env.sh >/dev/null 2>&1 && \
+  emcmake cmake -S . -B build/client -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache'"""
+build = { cmd = "bash -c 'source $EMSDK_DIR/emsdk_env.sh >/dev/null 2>&1 && ninja -k 0 -C build/client'", depends-on = ["configure"] }
+# Assembles the whole site in build/site (a checkout of gh-pages) and serves
+# it locally; publish-site commits and pushes it to GitHub Pages.
+stage = "python3 web/stage.py"
+serve = { cmd = "python3 web/serve.py 8100 build/site", depends-on = ["stage"] }
+publish-site = { cmd = "bash web/publish_site.sh", depends-on = ["stage"] }
+
+# Builds innoextract, which unpacks the GOG installer: pixi run -e unpack build-innoextract
+[feature.unpack.dependencies]
+libboost-devel = "*"
+xz = "*"
+zlib = "*"
+bzip2 = "*"
+zstd = "*"
+cmake = ">=3.28"
+ninja = "*"
+cxx-compiler = "*"
+
+[feature.unpack.tasks]
+build-innoextract = """test -d build/innoextract || git clone -q --depth 1 https://github.com/dscharrer/innoextract build/innoextract;
+  cmake -S build/innoextract -B build/innoextract/out -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_PREFIX_PATH=$CONDA_PREFIX &&
+  ninja -C build/innoextract/out innoextract"""
+
+[environments]
+unpack = { features = ["unpack"], no-default-feature = true }
