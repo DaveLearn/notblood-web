@@ -391,21 +391,33 @@ function loadScript(src) {
     document.head.appendChild(s);
   });
 }
-// What the engine should render: the window's shape, at its own resolution
-// up to a limit (it draws in software).
+// What the engine should render: the window's shape at its own resolution,
+// within limits (it draws in software). It draws any shape undistorted, but
+// below 4:3 its status bar no longer fits, and it refuses anything under
+// 640x400, so those windows get bars instead.
+const NARROWEST = 4 / 3, WIDEST = 32 / 9, MAX_PIXELS = 3440 * 1440;
 function renderSize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2), lines = Number(params.get('lines')) || 1440;
-  const k = Math.min(1, lines / (innerHeight * dpr));
-  const even = (n) => Math.round(n / 2) * 2;
-  return [Math.max(320, even(innerWidth * dpr * k)), Math.max(200, even(innerHeight * dpr * k))];
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const ww = Math.max(1, innerWidth), wh = Math.max(1, innerHeight);
+  const r = Math.min(WIDEST, Math.max(NARROWEST, ww / wh));
+  let h = Math.min(wh, ww / r) * dpr;   // the largest picture of that shape that fits
+  h = Math.min(h, Number(params.get('lines')) || 1440, Math.sqrt(MAX_PIXELS / r));
+  h = Math.max(480, Math.round(h / 2) * 2);
+  return [Math.round(h * r / 2) * 2, h];
 }
-// The canvas keeps the rendered shape as the window changes.
+// Shows the picture as large as fits without stretching it.
 function fitCanvas() {
   const w = canvas.width, h = canvas.height, k = Math.min(innerWidth / w, innerHeight / h);
   canvas.style.setProperty('width', w * k + 'px', 'important');
   canvas.style.setProperty('height', h * k + 'px', 'important');
 }
-addEventListener('resize', () => { if (window.nb) fitCanvas(); });
+let resizeTimer = 0;
+addEventListener('resize', () => {
+  if (!window.nb) return;
+  fitCanvas();   // at once; the game follows when the window settles
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (window.nb) nb._nb_resize(...renderSize()); }, 200);
+});
 
 const CFG = '/home/blood/.config/notblood/notblood.cfg';
 function setConfig(FS, section, values) {
