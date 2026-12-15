@@ -63,10 +63,10 @@
   </section>
   <section id="import" hidden>
     <h2>Add your Blood files</h2>
-    <p>You need Blood 1.21, such as One Unit Whole Blood from <a href="https://www.gog.com/game/one_unit_whole_blood" target="_blank" rel="noopener">GOG</a>. Install it, then give this page its folder. The files stay in this browser.</p>
+    <p>You need Blood 1.21, such as One Unit Whole Blood from <a href="https://www.gog.com/game/one_unit_whole_blood" target="_blank" rel="noopener">GOG</a>. Give this page the folder it's installed in, a zip of that folder, or GOG's Linux installer (.sh). The files stay in this browser.</p>
     <div id="drop">
-      <p>Drop the Blood folder here, or choose it:</p>
-      <p><label class="pick">Choose folder<input id="folder" type="file" webkitdirectory multiple></label> <label class="pick">Choose files<input id="files" type="file" multiple></label></p>
+      <p>Drop the folder or file here, or choose it:</p>
+      <p><label class="pick">Choose folder<input id="folder" type="file" webkitdirectory multiple></label> <label class="pick">Choose zip or files<input id="files" type="file" multiple></label></p>
       <p class="msg" id="importmsg" role="status"></p>
     </div>
     <div class="row"><button id="importback">Back</button></div>
@@ -159,12 +159,13 @@ async function take(getFiles) {
   const msg = $('importmsg');
   try {
     msg.textContent = 'Looking for the game…';
-    const { added, wrong } = await bloodFiles.add(await getFiles(), (t) => (msg.textContent = t));
+    const { added, wrong, installer } = await bloodFiles.add(await getFiles(), (t) => (msg.textContent = t));
     const missing = await bloodFiles.missing('base');
     $('cryptic').hidden = !(await hasCryptic());
     if (!missing.length) { importDone(true); return; }
     if (wrong.length) msg.textContent = `These are from a different version of Blood: ${wrong.join(', ')}. This needs version 1.21.`;
-    else if (!added) msg.textContent = "Blood wasn't in there. Choose the folder that has BLOOD.RFF in it.";
+    else if (!added && installer) msg.textContent = "This page can't open the Windows installer. Run it to install Blood, then choose the folder it was installed in.";
+    else if (!added) msg.textContent = "Blood wasn't in there. Choose the folder or zip that has BLOOD.RFF in it.";
     else msg.textContent = `Still missing: ${missing.map((f) => f.name).join(', ')}.`;
   } catch (e) {
     console.error(e);
