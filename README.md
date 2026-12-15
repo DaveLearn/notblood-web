@@ -3,8 +3,8 @@
 Blood (1997) in the browser: [NotBlood](https://github.com/clipmove/NotBlood)
 compiled to WebAssembly, with peer-to-peer multiplayer joined by an invite link.
 
-Blood itself is not included. Players supply the files (a folder, a zip or GOG's
-Linux installer) from their own copy of
+Blood itself is not included. Players supply the files (a folder, a zip, or GOG's
+Linux download as it comes) from their own copy of
 Blood 1.21 (for example One Unit Whole Blood on GOG). A player joining a match
 without them is asked whether they own a licensed copy; only if they confirm
 it does the host send the files, directly over WebRTC.

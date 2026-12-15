@@ -63,7 +63,7 @@
   </section>
   <section id="import" hidden>
     <h2>Add your Blood files</h2>
-    <p>You need Blood 1.21, such as One Unit Whole Blood from <a href="https://www.gog.com/game/one_unit_whole_blood" target="_blank" rel="noopener">GOG</a>. Give this page the folder it's installed in, a zip of that folder, or GOG's Linux installer (.sh). The files stay in this browser.</p>
+    <p>You need Blood 1.21, such as One Unit Whole Blood from <a href="https://www.gog.com/game/one_unit_whole_blood" target="_blank" rel="noopener">GOG</a>. Give this page the folder it's installed in, or the Linux download from GOG as it comes (a .zip; nothing to install). The files stay in this browser.</p>
     <div id="drop">
       <p>Drop the folder or file here, or choose it:</p>
       <p><label class="pick">Choose folder<input id="folder" type="file" webkitdirectory multiple></label> <label class="pick">Choose zip or files<input id="files" type="file" multiple></label></p>
@@ -164,7 +164,7 @@ async function take(getFiles) {
     $('cryptic').hidden = !(await hasCryptic());
     if (!missing.length) { importDone(true); return; }
     if (wrong.length) msg.textContent = `These are from a different version of Blood: ${wrong.join(', ')}. This needs version 1.21.`;
-    else if (!added && installer) msg.textContent = "This page can't open the Windows installer. Run it to install Blood, then choose the folder it was installed in.";
+    else if (!added && installer) msg.textContent = "This page can't open the Windows installer. Download the Linux version from GOG instead and choose that zip, or install Blood and choose its folder.";
     else if (!added) msg.textContent = "Blood wasn't in there. Choose the folder or zip that has BLOOD.RFF in it.";
     else msg.textContent = `Still missing: ${missing.map((f) => f.name).join(', ')}.`;
   } catch (e) {

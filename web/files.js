@@ -104,11 +104,17 @@ const bloodFiles = (() => {
       try { await w.write(blob); await w.close(); } catch (e) { await w.abort(); throw e; }
       added.add(f.name);
     };
+    const archive = /\.(zip|sh)$/i;
+    // GOG's Linux download is a zip with the installer in it.
+    const unpack = async (name, blob, depth) => {
+      report(`Looking inside ${name}…`);
+      for (const entry of await readZip(blob) || [])
+        if (!archive.test(entry.name)) await save(entry.name, entry.blob);
+        else if (depth < 2) await unpack(entry.name, await entry.blob(), depth + 1);
+    };
     for (const file of files) {
-      if (/\.(zip|sh)$/i.test(file.name)) {
-        report(`Looking inside ${file.name}…`);
-        for (const entry of await readZip(file) || []) await save(entry.name, entry.blob);
-      } else if (/^setup_.*\.exe$/i.test(file.name)) installer = true;
+      if (archive.test(file.name)) await unpack(file.name, file, 0);
+      else if (/^setup_.*\.exe$/i.test(file.name)) installer = true;
       else await save(file.name, async () => file);
     }
     // A folder can hold several versions of a file; one good one is enough.
