@@ -31,6 +31,8 @@ To unpack a GOG installer: `pixi run -e unpack build-innoextract`, then run
 - `port/net_web.cpp`: ENet's socket layer on top of WebRTC data channels.
 - `web/netplay.js`: invite links, connections and the lobby channel.
 - `web/files.js`, `web/peerfiles.js`: the player's files, and sending them.
+- `web/menu.js`, `web/art.js`: the page's look. Its menu is drawn with the art
+  in the player's own installed files; before that, with code alone.
 - `web/blood-files.json`: names, sizes and SHA-256 of the 1.21 files, made by
   `python3 web/stage.py --fingerprint <folder>`.
 

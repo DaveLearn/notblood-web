@@ -6,100 +6,139 @@
 <meta name="color-scheme" content="dark">
 <title>Blood</title>
 <style>
-  :root { --red: #a3130f; --bone: #d9cdb8; --dim: #94897a; --edge: #46201c; }
+  /* --u: one line of the game's 200-line screen, as the menu shows it. */
+  :root { --u: min(calc(100vh / 256), calc(100vw / 285)); --red: #b01510; --bone: #d9cdb8; --dim: #a09483; --edge: #5a2a24; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  html, body { margin: 0; height: 100%; background: #000; color: var(--bone); font: 16px/1.5 system-ui, sans-serif; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--bone); font: 17px/1.5 Georgia, "Times New Roman", serif; overflow: hidden; }
   #stage { position: fixed; inset: 0; display: grid; place-items: center; }
   #canvas { display: block; outline: none; image-rendering: auto; }
-  #menu { position: fixed; inset: 0; z-index: 3; overflow: auto; background: #080505; display: grid; place-items: center; padding: 24px; }
-  main { width: min(620px, 100%); }
-  h1 { margin: 0 0 4px; font: 700 clamp(56px, 13vw, 104px)/1 Georgia, "Times New Roman", serif; color: var(--red); letter-spacing: -.02em; }
-  h2 { margin: 0 0 10px; font: 700 26px/1.2 Georgia, "Times New Roman", serif; }
-  .sub { margin: 0 0 30px; color: var(--dim); }
-  p { margin: 0 0 14px; }
-  a { color: var(--bone); }
-  button, .pick { display: inline-block; font: 600 16px/1.2 system-ui, sans-serif; color: var(--bone); background: #1a0c0a; border: 1px solid var(--edge); padding: 12px 20px; border-radius: 3px; cursor: pointer; }
-  button:hover, .pick:hover { background: #32120e; }
-  button.main { background: var(--red); border-color: var(--red); color: #fff; } button.main:hover { background: #bf1e19; }
-  button:disabled { opacity: .45; cursor: default; }
-  :focus-visible, .pick:focus-within { outline: 2px solid var(--bone); outline-offset: 2px; }
-  .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  #menu { position: fixed; inset: 0; z-index: 3; background: #000; }
+  #menu main { position: absolute; inset: 0; overflow: auto; scrollbar-color: #5a2a24 #0000; display: flex; flex-direction: column; align-items: center; padding: calc(var(--u) * 13) 20px 16px; }
+  #menu canvas:not(#scene) { display: block; image-rendering: pixelated; }
+  main > section { display: flex; flex-direction: column; align-items: center; width: 100%; margin: auto 0; }
+  .logo { margin: 0; }
+  .plate { margin: 0 0 18px; min-height: 22px; font: 700 34px/1.2 Georgia, serif; color: var(--bone); text-align: center; text-shadow: 0 2px 0 #000; }
+  .panel { width: min(580px, 100%); padding: 18px 22px; background: #070303d9; border: 1px solid var(--edge); }
+  .panel > :first-child { margin-top: 0; } .panel > :last-child { margin-bottom: 0; }
+  p { margin: 0 0 14px; } a { color: #f0dfc4; } .soft { color: var(--dim); font-size: 15px; }
+  ol { margin: 0 0 14px; padding-left: 1.3em; } ol li { margin: 0 0 6px; }
+
+  /* Menu lines: dim, and throbbing when picked, like the game's. */
+  .items { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 3); margin: calc(var(--u) * 5) 0; }
+  .item { appearance: none; border: 0; background: none; padding: 2px 14px; cursor: pointer; color: #c9bfae; font: 700 26px/1.25 Georgia, serif; text-shadow: 0 2px 0 #000; filter: brightness(.62); }
+  .item:not(.drawn) { filter: brightness(.92); }
+  .item:hover, .item:focus { outline: none; color: #fff; filter: none; animation: throb .55s ease-in-out infinite alternate; }
+  .item:focus-visible { outline: 1px dotted #f0dfc488; outline-offset: 1px; }
+  .item:disabled, .item.drawn:disabled { filter: brightness(.32); animation: none; cursor: default; }
+  @keyframes throb { from { filter: brightness(.7); } to { filter: brightness(1.25); } }
+  @media (prefers-reduced-motion: reduce) { .item:hover, .item:focus { animation: none; filter: brightness(1.25); } }
+
+  .pick { display: inline-block; padding: 10px 18px; color: #fff; background: #6f0d09; border: 1px solid #c0332a; cursor: pointer; font-weight: 700; }
+  .pick.quiet { background: #1c0d0b; border-color: var(--edge); color: var(--bone); font-weight: 400; }
+  .pick:hover { background: #941510; } .pick.quiet:hover { background: #33150f; }
+  .pick:focus-within { outline: 2px solid var(--bone); outline-offset: 2px; }
   .pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-  form { display: grid; grid-template-columns: auto 1fr; gap: 10px 18px; align-items: center; margin: 0 0 18px; }
-  select, input[type=text] { font: inherit; width: 100%; color: var(--bone); background: #120807; border: 1px solid var(--edge); border-radius: 3px; padding: 8px 10px; }
-  ul { list-style: none; margin: 0 0 16px; padding: 0; border-top: 1px solid var(--edge); }
-  li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--edge); overflow-wrap: anywhere; } li span { color: var(--dim); flex: none; }
-  #drop { padding: 20px; border: 1px dashed var(--dim); border-radius: 3px; } #drop.over { background: #1a0c0a; border-color: var(--bone); } #drop p:last-child { margin: 0; }
-  progress { display: block; width: 100%; height: 8px; margin: 0 0 10px; appearance: none; border: 0; background: #2a1512; }
-  progress::-webkit-progress-bar { background: #2a1512; } progress::-webkit-progress-value { background: var(--red); } progress::-moz-progress-bar { background: var(--red); }
-  .msg:empty { display: none; } #error { color: #ff9a8c; white-space: pre-wrap; margin-top: 14px; }
-  footer { margin-top: 34px; font-size: 14px; color: var(--dim); } footer a { color: var(--dim); }
+  .picks { display: flex; flex-wrap: wrap; gap: 10px; }
+  #drop { padding: 18px; margin: 0 0 14px; border: 2px dashed var(--edge); background: #0009; } #drop.over { border-color: var(--bone); background: #3a0d0aaa; } #drop > :last-child { margin-bottom: 0; }
+  form { display: grid; grid-template-columns: auto 1fr; gap: 9px 18px; align-items: center; margin: 0 0 14px; }
+  select, input[type=text] { font: inherit; width: 100%; min-width: 0; color: var(--bone); background: #120706; border: 1px solid var(--edge); border-radius: 0; padding: 6px 9px; }
+  select:focus-visible, input[type=text]:focus-visible { outline: 2px solid var(--bone); outline-offset: 1px; } select:disabled { opacity: .45; }
+  ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--edge); } ul:empty { display: none; }
+  ul li { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid var(--edge); overflow-wrap: anywhere; } ul li span { color: var(--dim); flex: none; }
+  progress { display: block; width: 100%; height: 14px; margin: 0 0 10px; appearance: none; border: 1px solid var(--edge); background: #120706; }
+  progress::-webkit-progress-bar { background: #120706; } progress::-webkit-progress-value { background: linear-gradient(#e0392c, #8a0f0a); } progress::-moz-progress-bar { background: linear-gradient(#e0392c, #8a0f0a); }
+  .msg:empty { display: none; } #error { width: min(580px, 100%); margin: 12px 0 0; padding: 10px 14px; background: #3a0806e6; border: 1px solid #c0332a; color: #ffd9cf; white-space: pre-wrap; }
+  footer { margin-top: 10px; font-size: 14px; } footer a { color: var(--dim); }
+
   #focus { position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; background: #000a; cursor: pointer; }
-  #focus b { font-size: 24px; padding: 12px 28px; background: #000c; border: 1px solid var(--red); border-radius: 3px; } #focus span { padding: 4px 10px; background: #000c; font-size: 15px; }
-  #bar { position: fixed; top: 12px; right: 12px; z-index: 4; display: flex; gap: 8px; } #bar button { font-size: 14px; padding: 7px 12px; background: #000d; }
+  #focus b { font-size: 24px; padding: 12px 28px; background: #000c; border: 1px solid var(--red); } #focus span { padding: 4px 10px; background: #000c; font-size: 15px; }
+  #bar { position: fixed; top: 12px; right: 12px; z-index: 4; display: flex; gap: 8px; }
+  #bar button { font: 14px/1.2 Georgia, serif; color: var(--bone); padding: 7px 12px; background: #000d; border: 1px solid var(--edge); cursor: pointer; } #bar button:hover { background: #32120e; }
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas></div>
-<div id="menu"><main>
-  <section id="home">
-    <h1>Blood</h1>
-    <p class="sub">The 1997 shooter in your browser, with NotBlood. Bring your own copy of the game.</p>
-    <div class="row"><button id="play" class="main">Play</button><button id="cryptic" hidden>Play Cryptic Passage</button><button id="hostbtn">Host a match</button></div>
+<div id="menu"><canvas id="scene" aria-hidden="true"></canvas><main>
+  <section id="install" hidden>
+    <h1 class="logo" id="installlogo">Blood</h1>
+    <h2 class="plate">Install the game</h2>
+    <div class="panel">
+      <p>Bring your own copy of Blood 1.21. It stays in this browser, so you only do this once.</p>
+      <ol>
+        <li>On <a href="https://www.gog.com/account" target="_blank" rel="noopener">GOG</a>, download the <b>Linux</b> version of One Unit Whole Blood. (<a href="https://www.gog.com/game/one_unit_whole_blood" target="_blank" rel="noopener">Buy it</a> if you don't have it.)</li>
+        <li>Drop the zip below. There's no need to unpack it.</li>
+      </ol>
+      <div id="drop">
+        <div class="picks" id="picks"><label class="pick">Choose the zip<input id="files" type="file" multiple></label><label class="pick quiet">Choose an installed Blood folder<input id="folder" type="file" webkitdirectory multiple></label></div>
+        <progress id="installbar" max="1" value="0" hidden></progress>
+        <p class="msg" id="importmsg" role="status"></p>
+      </div>
+    </div>
+    <div class="items" id="installback"><button class="item" id="importback">Back</button></div>
+  </section>
+  <section id="home" hidden>
+    <h1 class="logo">Blood</h1>
+    <div class="items">
+      <button class="item" id="play">Single player</button>
+      <button class="item" id="cryptic" hidden>Cryptic Passage</button>
+      <button class="item" id="hostbtn">Host a match</button>
+      <button class="item" id="back">Quit to Netfest</button>
+    </div>
   </section>
   <section id="joining" hidden>
-    <h1>Blood</h1>
-    <p class="sub">You've been invited to a match.</p>
-    <form onsubmit="return false"><label for="gname">Your name</label><input id="gname" type="text" maxlength="15" autocomplete="off"></form>
-    <div class="row"><button id="join" class="main">Join the match</button></div>
+    <h1 class="logo">Blood</h1>
+    <div class="panel" style="width:min(380px,100%)">
+      <p>You've been invited to a match.</p>
+      <form onsubmit="return false" style="margin:0"><label for="gname">Your name</label><input id="gname" type="text" maxlength="15" autocomplete="off"></form>
+    </div>
+    <div class="items"><button class="item" id="join">Join the match</button></div>
   </section>
   <section id="choose" hidden>
-    <h2>You need Blood's game files</h2>
-    <p>They can come from the player hosting this match, or from your own copy. They're kept in this browser, so you only do this once.</p>
-    <p><b>Do you own a licensed copy of Blood 1.21 (retail)?</b></p>
-    <div class="row"><button id="own" class="main">Yes, I own it: get the files from the host</button><button id="ownfiles">Use my own files</button></div>
-    <p class="sub">If you don't own it, <a href="https://www.gog.com/game/one_unit_whole_blood" target="_blank" rel="noopener">buy Blood on GOG</a> first.</p>
-  </section>
-  <section id="import" hidden>
-    <h2>Add your Blood files</h2>
-    <p>You need Blood 1.21, such as One Unit Whole Blood from <a href="https://www.gog.com/game/one_unit_whole_blood" target="_blank" rel="noopener">GOG</a>. Give this page the folder it's installed in, or the Linux download from GOG as it comes (a .zip; nothing to install). The files stay in this browser.</p>
-    <div id="drop">
-      <p>Drop the folder or file here, or choose it:</p>
-      <p><label class="pick">Choose folder<input id="folder" type="file" webkitdirectory multiple></label> <label class="pick">Choose zip or files<input id="files" type="file" multiple></label></p>
-      <p class="msg" id="importmsg" role="status"></p>
+    <h2 class="plate">Install the game</h2>
+    <div class="panel">
+      <p>You need Blood's files to play. They can come from the player hosting this match, or from your own copy. They stay in this browser, so you only do this once.</p>
+      <p style="font-size:20px"><b>Do you own a licensed copy of Blood 1.21 (retail)?</b></p>
+      <p class="soft">If you don't, <a href="https://www.gog.com/game/one_unit_whole_blood" target="_blank" rel="noopener">buy it on GOG</a> first.</p>
     </div>
-    <div class="row"><button id="importback">Back</button></div>
+    <div class="items"><button class="item" id="own">Yes: get it from the host</button><button class="item" id="ownfiles">Use my own files</button></div>
   </section>
   <section id="lobby" hidden>
-    <h2>Host a match</h2>
-    <form id="rules" onsubmit="return false">
-      <label for="hname">Your name</label><input id="hname" type="text" maxlength="15" autocomplete="off">
-      <label for="mode">Game</label><select id="mode"><option value="1">BloodBath (everyone for themselves)</option><option value="2">Teams</option><option value="0">Co-op</option></select>
-      <label for="level">Level</label><select id="level"></select>
-      <label for="frags" id="fragslabel">Frag limit</label><select id="frags"><option value="">None</option><option>5</option><option selected>10</option><option>20</option><option>30</option><option>50</option></select>
-      <label for="time">Time limit</label><select id="time"><option value="">None</option><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option></select>
-      <label for="dudes">Monsters</label><select id="dudes"><option value="0">None</option><option value="1">Yes</option><option value="2">Yes, and they respawn</option></select>
-    </form>
-    <p>Send the invite link to up to 7 friends. Nobody can join once the match has started.</p>
-    <ul id="players"></ul>
-    <div class="row"><button id="invite" disabled>Creating invite link…</button><button id="start" class="main" disabled>Start match</button><button id="lobbyback">Back</button></div>
+    <h2 class="plate">Host a match</h2>
+    <div class="panel">
+      <form id="rules" onsubmit="return false">
+        <label for="hname">Your name</label><input id="hname" type="text" maxlength="15" autocomplete="off">
+        <label for="mode">Game</label><select id="mode"><option value="1">BloodBath (everyone for themselves)</option><option value="2">Teams</option><option value="0">Co-op</option></select>
+        <label for="level">Level</label><select id="level"></select>
+        <label for="frags" id="fragslabel">Frag limit</label><select id="frags"><option value="">None</option><option>5</option><option selected>10</option><option>20</option><option>30</option><option>50</option></select>
+        <label for="time">Time limit</label><select id="time"><option value="">None</option><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option></select>
+        <label for="dudes">Monsters</label><select id="dudes"><option value="0">None</option><option value="1">Yes</option><option value="2">Yes, and they respawn</option></select>
+      </form>
+      <p class="soft">Send the invite link to up to 7 friends. Nobody can join once the match has started.</p>
+      <ul id="players"></ul>
+    </div>
+    <div class="items"><button class="item" id="invite" disabled>Creating invite link</button><button class="item" id="start" disabled>Start match</button><button class="item" id="lobbyback">Back</button></div>
   </section>
   <section id="waiting" hidden>
-    <h2 id="waittitle">Connecting to the host…</h2>
-    <progress id="progress" max="1" value="0" hidden></progress>
-    <p id="status" role="status">The host needs to keep their page open.</p>
-    <ul id="others"></ul>
-    <div class="row"><button id="cancel" hidden>Use my own files instead</button></div>
+    <h2 class="plate" id="waittitle">Connecting to the host</h2>
+    <div class="panel">
+      <progress id="progress" max="1" value="0" hidden></progress>
+      <p id="status" role="status">The host needs to keep their page open.</p>
+      <ul id="others"></ul>
+    </div>
+    <div class="items"><button class="item" id="cancel" hidden>Use my own files instead</button></div>
   </section>
   <p id="error" class="msg" role="alert"></p>
-  <footer><a id="back" href="https://davelearn.github.io/netfest/">More games at Netfest</a> &middot; <a href="SOURCE.md">Source and licences</a></footer>
+  <footer><a href="SOURCE.md">Source and licences</a></footer>
 </main></div>
 <div id="focus" hidden><b>Click to play</b><span>Esc lets go of the mouse. Shift+Backspace opens the game menu.</span></div>
 <div id="bar" hidden><button id="fullscreen">Fullscreen</button></div>
 <script src="peerfiles.js"></script>
 <script src="netplay.js"></script>
 <script src="files.js"></script>
+<script src="art.js"></script>
+<script src="menu.js"></script>
 <script>
 'use strict';
 // URL options:
@@ -123,6 +162,10 @@ function log(text) {
 function show(id) {
   for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== id;
   $('error').textContent = '';
+  bloodMenu.screen(id === 'home' || id === 'joining');
+  bloodMenu.resume();
+  const first = document.querySelector(`#${id} .item:not([hidden]):not(:disabled)`);
+  if (first && (id === 'home' || id === 'joining')) first.focus({ preventScroll: true });
 }
 const megabytes = (n) => `${Math.round(n / 1e6)} MB`;
 
@@ -142,34 +185,50 @@ const ready = (async () => {
   if (!res.ok) throw new Error(`blood-files.json: HTTP ${res.status}`);
   fileList = await res.json();
   await bloodFiles.open(fileList);
-  $('cryptic').hidden = !(await hasCryptic());
+  await installed();
 })();
 ready.catch(fail);
+bloodMenu.start($('scene'));
+// Once the game is there the menu is drawn with its own art.
+async function installed() {
+  $('cryptic').hidden = !(await hasCryptic());
+  if ((await bloodFiles.missing('base')).length) return false;
+  try { await bloodMenu.useFiles(await bloodFiles.all()); } catch (e) { console.warn('Menu art:', e); }   // plain, but it works
+  return true;
+}
 const hasCryptic = async () => !(await bloodFiles.missing('cryptic')).length;
 
 // Asks for the player's own files. Resolves true once the game has what it
 // needs, or false if they go back.
 let importDone = null;
-function askForFiles() {
-  show('import');
+// canGoBack: false on the first visit, when there is nothing to go back to.
+function askForFiles(canGoBack = true) {
+  show('install');
   $('importmsg').textContent = '';
+  $('installback').hidden = !canGoBack;
   return new Promise((resolve) => (importDone = resolve));
 }
 async function take(getFiles) {
-  const msg = $('importmsg');
+  const msg = $('importmsg'), bar = $('installbar');
+  if (!bar.hidden) return;   // one at a time
+  $('picks').hidden = true;
+  bar.hidden = false;
+  bar.removeAttribute('value');
   try {
     msg.textContent = 'Looking for the game…';
-    const { added, wrong, installer } = await bloodFiles.add(await getFiles(), (t) => (msg.textContent = t));
+    const { added, wrong, installer } = await bloodFiles.add(await getFiles(), (t, part) => { msg.textContent = t; if (part !== undefined) bar.value = part; });
     const missing = await bloodFiles.missing('base');
-    $('cryptic').hidden = !(await hasCryptic());
-    if (!missing.length) { importDone(true); return; }
+    if (!missing.length) { await installed(); importDone(true); return; }
     if (wrong.length) msg.textContent = `These are from a different version of Blood: ${wrong.join(', ')}. This needs version 1.21.`;
-    else if (!added && installer) msg.textContent = "This page can't open the Windows installer. Download the Linux version from GOG instead and choose that zip, or install Blood and choose its folder.";
+    else if (!added && installer) msg.textContent = "This page can't open the Windows installer. Download the Linux version from GOG instead, or install Blood and choose its folder.";
     else if (!added) msg.textContent = "Blood wasn't in there. Choose the folder or zip that has BLOOD.RFF in it.";
     else msg.textContent = `Still missing: ${missing.map((f) => f.name).join(', ')}.`;
   } catch (e) {
     console.error(e);
     msg.textContent = e.name === 'QuotaExceededError' ? "This browser doesn't have room for the files (about 110 MB)." : 'Could not read the files: ' + e.message;
+  } finally {
+    bar.hidden = true;
+    $('picks').hidden = false;
   }
 }
 for (const id of ['folder', 'files']) $(id).onchange = (e) => { const f = [...e.target.files]; e.target.value = ''; take(async () => f); };
@@ -247,7 +306,7 @@ function updateLobby() {
   for (const g of players.keys()) g.send({ t: 'players', list });
   // Everyone in the lobby has to be ready, or they would be left behind.
   $('start').disabled = !set || set !== here.length;
-  $('start').textContent = !here.length ? 'Waiting for players' : set !== here.length ? 'Waiting for everyone' : `Start with ${set + 1} players`;
+  bloodMenu.label($('start'), !here.length ? 'Waiting for players' : set !== here.length ? 'Waiting for everyone' : `Start with ${set + 1} players`);
 }
 $('hname').addEventListener('change', updateLobby);
 
@@ -284,10 +343,10 @@ async function openLobby() {
   log('[net] invite link: ' + nbInviteLink);
   const btn = $('invite');
   btn.disabled = false;
-  btn.textContent = 'Copy invite link';
+  bloodMenu.label(btn, 'Copy invite link');
   btn.onclick = async () => {
-    if (await copyText(nbInviteLink)) btn.textContent = 'Copied'; else prompt('Invite link:', nbInviteLink);
-    setTimeout(() => (btn.textContent = 'Copy invite link'), 1500);
+    if (await copyText(nbInviteLink)) bloodMenu.label(btn, 'Copied'); else prompt('Invite link:', nbInviteLink);
+    setTimeout(() => bloodMenu.label(btn, 'Copy invite link'), 1500);
   };
   updateLobby();
 }
@@ -318,7 +377,7 @@ $('lobbyback').onclick = () => { if (!players.size || confirm('Close the lobby? 
 // ---- Joining ----------------------------------------------------------
 function waiting(title, text = '') {
   show('waiting');
-  $('waittitle').textContent = title;
+  bloodMenu.label($('waittitle'), title);
   $('status').textContent = text;
   $('progress').hidden = $('cancel').hidden = true;
 }
@@ -327,8 +386,8 @@ async function joinMatch() {
   const name = cleanName($('gname').value);
   localStorage.setItem('notblood-name', name);
   let filesChannel = null, started = false, stopped = false;
-  const stop = (why) => { if (stopped || started) return; stopped = true; waiting(why); $('others').textContent = ''; };
-  waiting('Connecting to the host…', 'The host needs to keep their page open.');
+  const stop = (why) => { if (stopped || started) return; stopped = true; waiting('No match', why); $('others').textContent = ''; };
+  waiting('Connecting to the host', 'The host needs to keep their page open.');
   const link = await netplay.connect(params.get('join'), params.get('h'), { ...netOptions,
     onConnection: (pc) => (filesChannel = peerFilesChannel(pc)),
     onMessage: (m) => {
@@ -360,7 +419,7 @@ async function joinMatch() {
     if (!own) { await askForFiles(); continue; }
     // The player has confirmed that they own Blood 1.21.
     const cancel = new AbortController();
-    waiting('Getting the files from the host…', 'Asking the host…');
+    waiting('Installing', 'Asking the host…');
     $('progress').hidden = $('cancel').hidden = false;
     $('progress').value = 0;
     const given = new Promise((resolve) => ($('cancel').onclick = () => { cancel.abort(); resolve('cancelled'); }));
@@ -379,6 +438,7 @@ async function joinMatch() {
     }
   }
   if (stopped) return;
+  await installed();
   waiting('Ready', 'Waiting for the host to start the match.');
   hello(true);
 }
@@ -433,7 +493,7 @@ function setConfig(FS, section, values) {
 }
 let leaving = false;
 async function run(args, { ini, name, net }) {
-  waiting('Starting…');
+  waiting('Starting', 'Loading the game…');
   const [pk3] = await Promise.all([fetch('notblood.pk3' + V).then((r) => { if (!r.ok) throw new Error(`notblood.pk3: HTTP ${r.status}`); return r.arrayBuffer(); }), loadScript('notblood.js' + V)]);
   let Module;
   Module = await createNotBlood({
@@ -461,6 +521,7 @@ async function run(args, { ini, name, net }) {
   if (net) Module.qznet = net;
   window.nb = Module;
   $('menu').hidden = true;
+  bloodMenu.stop();
   // The click that started the game usually still counts, so go straight in.
   engage();
   const extra = (params.get('args') || '').split(';').filter(Boolean);
@@ -499,10 +560,15 @@ function engage() {
   if (!inMenu()) capture();
   updateFocus();
 }
+// The engine also lets go of the mouse, for its menus. That isn't the
+// player's Esc, even if the menu has already gone again.
+let byGame = false;
+const unlockMouse = () => Document.prototype.exitPointerLock.call(document);
+document.exitPointerLock = () => { if (locked()) { byGame = true; unlockMouse(); } };
 function letGo() {
   if (!engaged) return;
   engaged = false;
-  if (locked()) document.exitPointerLock();
+  if (locked()) unlockMouse();
   nb._nb_away(1);
   updateFocus();
 }
@@ -518,7 +584,8 @@ function capture() {
 $('focus').onclick = engage;
 document.addEventListener('pointerlockchange', () => {
   unlockedAt = performance.now();
-  if (window.nb && !locked() && engaged && !inMenu()) letGo();
+  if (window.nb && !locked() && engaged && !inMenu()) { if (byGame) capture(); else letGo(); }
+  byGame = false;
   updateFocus();
 });
 addEventListener('blur', () => { if (window.nb) letGo(); });
@@ -569,12 +636,30 @@ $('play').onclick = () => solo('BLOOD.INI').catch(fail);
 $('cryptic').onclick = () => solo('CRYPTIC.INI').catch(fail);
 $('hostbtn').onclick = () => openLobby().catch(fail);
 $('join').onclick = () => joinMatch().catch(fail);
-$('back').onclick = (e) => {
+const NETFEST = 'https://davelearn.github.io/netfest/';
+$('back').onclick = () => {
   // As the browser's own Back, when that's where the player came from.
-  if (document.referrer.startsWith($('back').href) && history.length > 1) { e.preventDefault(); history.back(); }
+  if (document.referrer.startsWith(NETFEST) && history.length > 1) history.back(); else location.href = NETFEST;
 };
-if (params.has('ended')) { $('error').textContent = 'The match is over: the host left or the connection was lost.'; history.replaceState(null, '', location.pathname); }
-if (params.has('join') && params.has('h')) { show('joining'); $('join').focus(); }
+// Up and down move through a menu, as in the game.
+addEventListener('keydown', (e) => {
+  if ($('menu').hidden || !['ArrowUp', 'ArrowDown'].includes(e.key) || e.target.closest('select, input')) return;
+  const all = [...document.querySelectorAll('main > section:not([hidden]) .item:not([hidden]):not(:disabled)')].filter((b) => b.offsetParent);
+  if (!all.length) return;
+  e.preventDefault();
+  const at = all.indexOf(document.activeElement);
+  all[at < 0 ? 0 : (at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus();
+});
+(async () => {
+  const ended = params.has('ended');
+  if (ended) history.replaceState(null, '', location.pathname);
+  await ready;
+  if (params.has('join') && params.has('h')) { show('joining'); return; }
+  // First things first: there's no game without the files.
+  if ((await bloodFiles.missing('base')).length) await askForFiles(false);
+  show('home');
+  if (ended) $('error').textContent = 'The match is over: the host left or the connection was lost.';
+})().catch(fail);
 </script>
 </body>
 </html>

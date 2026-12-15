@@ -61,7 +61,7 @@ def main():
             sys.exit(f"missing {src}: run `pixi run build` first")
         shutil.copy(src, OUT)
     shutil.copy(os.path.join(ENGINE, "notblood.pk3"), OUT)
-    scripts = ("peerfiles.js", "netplay.js", "files.js")
+    scripts = ("peerfiles.js", "netplay.js", "files.js", "art.js", "menu.js")
     for f in scripts + ("SOURCE.md", "blood-files.json"):
         shutil.copy(os.path.join(WEB, f), OUT)
     shutil.copytree(os.path.join(WEB, "vendor"), os.path.join(OUT, "vendor"))

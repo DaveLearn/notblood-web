@@ -97,7 +97,7 @@ const bloodFiles = (() => {
     const save = async (name, getBlob) => {
       const f = wanted.get(name.toLowerCase());
       if (!f || added.has(f.name)) return;
-      report(`Checking ${f.name}…`);
+      report(`Installing ${f.name}, ${added.size + 1} of ${list.length}`, added.size / list.length);
       const blob = await getBlob();
       if (!blob.size || (exact(f) && !(await matches(f, blob)))) { wrong.add(f.name); return; }
       const w = await writer(f);
@@ -110,7 +110,7 @@ const bloodFiles = (() => {
       report(`Looking inside ${name}…`);
       for (const entry of await readZip(blob) || [])
         if (!archive.test(entry.name)) await save(entry.name, entry.blob);
-        else if (depth < 2) await unpack(entry.name, await entry.blob(), depth + 1);
+        else if (depth < 2 && entry.size > 1e6) await unpack(entry.name, await entry.blob(), depth + 1);
     };
     for (const file of files) {
       if (archive.test(file.name)) await unpack(file.name, file, 0);
