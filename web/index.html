@@ -461,8 +461,8 @@ async function run(args, { ini, name, net }) {
   if (net) Module.qznet = net;
   window.nb = Module;
   $('menu').hidden = true;
-  $('bar').hidden = false;
-  updateFocus();
+  // The click that started the game usually still counts, so go straight in.
+  engage();
   const extra = (params.get('args') || '').split(';').filter(Boolean);
   Module.callMain(['-nosetup', '-g', 'notblood.pk3', '-ini', ini, '-nodemo', ...(name ? ['-pname', name] : []), ...args, ...extra]);
 }
@@ -506,9 +506,14 @@ function letGo() {
   nb._nb_away(1);
   updateFocus();
 }
+// The engine asks for the mouse too, as it starts and on later clicks. It may
+// only have it while the player is in the game.
+const lockMouse = (o) => Element.prototype.requestPointerLock.call(canvas, o);
+canvas.requestPointerLock = (o) => (engaged && !locked() ? lockMouse(o) : Promise.resolve());
 function capture() {
-  const plain = () => { const q = canvas.requestPointerLock(); if (q && q.catch) q.catch(() => {}); };
-  try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(plain); } catch (e) { plain(); }
+  // Refused: ask for a click.
+  const plain = () => { const q = lockMouse(); if (q && q.catch) q.catch(() => { if (!locked() && !inMenu()) letGo(); }); };
+  try { const p = lockMouse({ unadjustedMovement: true }); if (p && p.catch) p.catch(plain); } catch (e) { plain(); }
 }
 $('focus').onclick = engage;
 document.addEventListener('pointerlockchange', () => {
