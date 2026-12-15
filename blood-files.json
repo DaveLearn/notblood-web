@@ -1,0 +1,430 @@
+[
+ {
+  "name": "BLOOD.INI",
+  "size": 13219,
+  "need": "base",
+  "pieces": [
+   "81d9dcc425d7d9f00485e145c1d20bcdaf746e5667ba92067e0cd746419a69f8"
+  ]
+ },
+ {
+  "name": "BLOOD.RFF",
+  "size": 9570681,
+  "need": "base",
+  "pieces": [
+   "24841068880bceffb691a1b9e54c8b2f3242f88cc3f09df0f85cddb486e29fdd",
+   "9b71ca93ec1a590e659f284e19e204681a9293edfefaaff8630b5842c265466e"
+  ]
+ },
+ {
+  "name": "GUI.RFF",
+  "size": 7351,
+  "need": "base",
+  "pieces": [
+   "4a2c505e95fdcee57425f0dbbbc23d956c0358ce2dedd9159425afa54c229cf6"
+  ]
+ },
+ {
+  "name": "SOUNDS.RFF",
+  "size": 28552775,
+  "need": "base",
+  "pieces": [
+   "da1a9033b3a4c5ade1da5f8f448cbb0f2317fc2dcebf0aebe4bacd4b8c68c07b",
+   "84743402856344a9d85a94b0b1e8ab8d168c42865ad510dcfa40c26e9678b876",
+   "c95a3ef4ec264a3e68887fd6aeb662d2f89c52bbadf5d8970520b3e29dc37403",
+   "18b8dd84c6c17aa934a224b5db6977f696ad39c6f165d753f07380fca39874b0"
+  ]
+ },
+ {
+  "name": "SURFACE.DAT",
+  "size": 4096,
+  "need": "base",
+  "pieces": [
+   "345dda8e493e754ed42d35d6c724a91f8241b1ba41073c8588c63e0c09dfba57"
+  ]
+ },
+ {
+  "name": "TILES000.ART",
+  "size": 1881007,
+  "need": "base",
+  "pieces": [
+   "52c1157e83a5b021791e4b82d08ba988df709c0e245512088e456b22c80672d2"
+  ]
+ },
+ {
+  "name": "TILES001.ART",
+  "size": 1672613,
+  "need": "base",
+  "pieces": [
+   "b749755c3a1e0cea466864dc5520e405b85f75f469d6ccccc654039b536194f0"
+  ]
+ },
+ {
+  "name": "TILES002.ART",
+  "size": 1001125,
+  "need": "base",
+  "pieces": [
+   "01f982d548045372ec24abee5bcb424dfbb0b9772ecbfbd2c4a07a65acaefc44"
+  ]
+ },
+ {
+  "name": "TILES003.ART",
+  "size": 960629,
+  "need": "base",
+  "pieces": [
+   "5a46273d6d916a36b7b3c1dc61fba4cce1f3717da6da999a091ab53b70d59bb3"
+  ]
+ },
+ {
+  "name": "TILES004.ART",
+  "size": 1647911,
+  "need": "base",
+  "pieces": [
+   "93f9e0771518f675e3b19ee5182e60d691393b1efab7b8a220344ccc5ef461b1"
+  ]
+ },
+ {
+  "name": "TILES005.ART",
+  "size": 1784595,
+  "need": "base",
+  "pieces": [
+   "462151c89dae4fdf449901ed62ad7217a1599a8c7f67d3235281b9b02bcef3d4"
+  ]
+ },
+ {
+  "name": "TILES006.ART",
+  "size": 1372029,
+  "need": "base",
+  "pieces": [
+   "5bf39d7f6f980d076a5348d323c600b3d0467881b27e86411d7902d17db27308"
+  ]
+ },
+ {
+  "name": "TILES007.ART",
+  "size": 1330026,
+  "need": "base",
+  "pieces": [
+   "879a6d3a168a594c7a836d1c0948d3ac50f5459169d6a8e9639a4381f6146c87"
+  ]
+ },
+ {
+  "name": "TILES008.ART",
+  "size": 710506,
+  "need": "base",
+  "pieces": [
+   "0ff4b9514efef1d01f34c24a021611dd3b246886cbf20ae633e00ca36bf26cc3"
+  ]
+ },
+ {
+  "name": "TILES009.ART",
+  "size": 1644888,
+  "need": "base",
+  "pieces": [
+   "8fca4a6da76b01c2ae270cf03d1bb260fb269bc0f4741f2283b512b80a0a40f6"
+  ]
+ },
+ {
+  "name": "TILES010.ART",
+  "size": 2762914,
+  "need": "base",
+  "pieces": [
+   "8108236ccbe4f1dc19b55590141382c7dd8eb33fe31ca5ac2d211300efc91d24"
+  ]
+ },
+ {
+  "name": "TILES011.ART",
+  "size": 2062428,
+  "need": "base",
+  "pieces": [
+   "85e2ec04a5a892c40d1ff37db4771b89a929decb436e954fa8aeb83c5f6f3c90"
+  ]
+ },
+ {
+  "name": "TILES012.ART",
+  "size": 1887569,
+  "need": "base",
+  "pieces": [
+   "2c4822314353afb70c539b3a58e4ec1e3eda034e1c0216e26659b51a5e501775"
+  ]
+ },
+ {
+  "name": "TILES013.ART",
+  "size": 1474846,
+  "need": "base",
+  "pieces": [
+   "f7f9d5b22121f72f1b2d2c0f8870075fddc057d5baffd26cb55174e07092f944"
+  ]
+ },
+ {
+  "name": "TILES014.ART",
+  "size": 2009595,
+  "need": "base",
+  "pieces": [
+   "b11d38f025bb235601d49645412de4eae27d0b061b784c2bc8a49f4b7ffa6613"
+  ]
+ },
+ {
+  "name": "TILES015.ART",
+  "size": 1811110,
+  "need": "base",
+  "pieces": [
+   "f7a7ab61aa3c5fefddac117e928b7cacafac738d190a4ed59e863a9a0274c4e2"
+  ]
+ },
+ {
+  "name": "TILES016.ART",
+  "size": 24574,
+  "need": "base",
+  "pieces": [
+   "2d42ff3ce99f38d519cb47592302cb0796c2b6692365d35b2260c0a332e55d49"
+  ]
+ },
+ {
+  "name": "TILES017.ART",
+  "size": 10647,
+  "need": "base",
+  "pieces": [
+   "5110b94c41224d3938a3d16c804cb63f3984b78f2cb8e0c29b77da3c35f9910d"
+  ]
+ },
+ {
+  "name": "VOXEL.DAT",
+  "size": 8192,
+  "need": "base",
+  "pieces": [
+   "c9cb3b14d0b6459d7f502e6e6859fc988d4a3f73f9652567148a05bae11235a6"
+  ]
+ },
+ {
+  "name": "CP01.MAP",
+  "size": 327015,
+  "need": "cryptic",
+  "pieces": [
+   "ecb5a6605078f81f42d2a2e3a2ad2f0beff7bd1442490670df36e71ae35dd0a6"
+  ]
+ },
+ {
+  "name": "CP02.MAP",
+  "size": 295323,
+  "need": "cryptic",
+  "pieces": [
+   "4503e827e06da146c1703333c51361174ebb82da07bb2b90c0d885b1258a996f"
+  ]
+ },
+ {
+  "name": "CP03.MAP",
+  "size": 190223,
+  "need": "cryptic",
+  "pieces": [
+   "f4783c01e0cb1c0fe1d2588b34b052832344e9d466628ea6a425f96831085fb3"
+  ]
+ },
+ {
+  "name": "CP04.MAP",
+  "size": 250535,
+  "need": "cryptic",
+  "pieces": [
+   "e15f3a5fcd280e9d3d1b51602387331127f65507076450b9e57bf2e25c736d68"
+  ]
+ },
+ {
+  "name": "CP05.MAP",
+  "size": 233263,
+  "need": "cryptic",
+  "pieces": [
+   "8c9c666f23174486309d067c2183887cf6fd5b70c5f9e1ac45907486ae4bb7cc"
+  ]
+ },
+ {
+  "name": "CP06.MAP",
+  "size": 234907,
+  "need": "cryptic",
+  "pieces": [
+   "ce34c64288f4ca5b02426a85c11fbf232b606bf70e68e4451f7a5df543f15b98"
+  ]
+ },
+ {
+  "name": "CP07.MAP",
+  "size": 185115,
+  "need": "cryptic",
+  "pieces": [
+   "6adb6cb468b1999bd2102bc9742b84dab1f9f13ff6f50a52721f102481a3ef24"
+  ]
+ },
+ {
+  "name": "CP08.MAP",
+  "size": 219087,
+  "need": "cryptic",
+  "pieces": [
+   "ac7e3ec84368fa30542145b5c731a1b85f7950f8103ff19db4dbc689c8350635"
+  ]
+ },
+ {
+  "name": "CP09.MAP",
+  "size": 405263,
+  "need": "cryptic",
+  "pieces": [
+   "ee5d80281a32180c9cbe2409a7006a7ef6e753c81135da22035d0a2798d9854f"
+  ]
+ },
+ {
+  "name": "CPART07.AR_",
+  "size": 1170729,
+  "need": "cryptic",
+  "pieces": [
+   "2a1ead13f430fd28fb9df7da914f9d0a1973fdc411e68a53015a59c2968381b4"
+  ]
+ },
+ {
+  "name": "CPART15.AR_",
+  "size": 3335444,
+  "need": "cryptic",
+  "pieces": [
+   "fa582e96b664c6b0867e5d8932275bad82d71cef9a76801af358e7594f546c52"
+  ]
+ },
+ {
+  "name": "CPBB01.MAP",
+  "size": 95623,
+  "need": "cryptic",
+  "pieces": [
+   "dd863a09fdc356b2def752326a90330a65b71ec3b103ebea07307b72023644de"
+  ]
+ },
+ {
+  "name": "CPBB02.MAP",
+  "size": 115979,
+  "need": "cryptic",
+  "pieces": [
+   "8cf4d1d0feceaaeec39421919f8d63b453f3d4459ff64201f752138fb0c38818"
+  ]
+ },
+ {
+  "name": "CPBB03.MAP",
+  "size": 64987,
+  "need": "cryptic",
+  "pieces": [
+   "b8245e14f0a5064884e162a27f6ad9f700d8fa358415713badeac7d537fa0149"
+  ]
+ },
+ {
+  "name": "CPBB04.MAP",
+  "size": 132547,
+  "need": "cryptic",
+  "pieces": [
+   "d7d297766b99a6ca51c91c8fb83c783be907f2e18b68a13e3861264a7dd8077a"
+  ]
+ },
+ {
+  "name": "CPSL.MAP",
+  "size": 110839,
+  "need": "cryptic",
+  "pieces": [
+   "9ec3501389531b26c4ecfc97a3bb37a2620817c8acf30c432523298319c71bed"
+  ]
+ },
+ {
+  "name": "CRYPTIC.INI",
+  "size": 4035,
+  "need": "cryptic",
+  "pieces": [
+   "2a4c9d639a6adcfd77749adec45ccfd4d8fa1eeb6374922305e371cc410f2310"
+  ]
+ },
+ {
+  "name": "CRYPTIC.SMK",
+  "size": 1331452,
+  "need": "cryptic",
+  "pieces": [
+   "c0373cd77ce65fda352e4e29115b716fd109feded271ce34410e2b9a59e6561f"
+  ]
+ },
+ {
+  "name": "CRYPTIC.WAV",
+  "size": 1036332,
+  "need": "cryptic",
+  "pieces": [
+   "b6525173d3f2ba5b9faba5e3205ead79f921ff62b1f3b3f7f5ca1f4da3088914"
+  ]
+ },
+ {
+  "name": "GTI.SMK",
+  "size": 2226048,
+  "need": "movies",
+  "pieces": [
+   "23c84b8e0bf6864fbb374511927ec2a6f8111cbeb0d4c429fe3b9c16840e0d8c"
+  ]
+ },
+ {
+  "name": "LOGO.SMK",
+  "size": 2590784,
+  "need": "movies",
+  "pieces": [
+   "620feff55e115196fe9455fe78475c67123f9c9d0078d1f6cc1e173d1e199305"
+  ]
+ },
+ {
+  "name": "blood02.ogg",
+  "size": 5063285,
+  "need": "music",
+  "pieces": [
+   "dfdd254522fdc0373b1f5b804852e01a751a23fde86cc53c0e08827246bc33cd"
+  ]
+ },
+ {
+  "name": "blood03.ogg",
+  "size": 6723012,
+  "need": "music",
+  "pieces": [
+   "1da9f32c46856d8d14db204cf6800a05e1fb27c423d15342cc15384340624f35"
+  ]
+ },
+ {
+  "name": "blood04.ogg",
+  "size": 2821642,
+  "need": "music",
+  "pieces": [
+   "28b5717841895af1b254ba124878b45dc6868ac9d81ab0d7846cf99dc6181bda"
+  ]
+ },
+ {
+  "name": "blood05.ogg",
+  "size": 4399795,
+  "need": "music",
+  "pieces": [
+   "02cd909157061c8e4ddc223f722da03d2c7d1a8750c5f305b9daef236e3e2999"
+  ]
+ },
+ {
+  "name": "blood06.ogg",
+  "size": 4718462,
+  "need": "music",
+  "pieces": [
+   "fa5f6036dd59d22f792c910762bb5f1ea7688854f71f0b7cd7f2943ee563c7e2"
+  ]
+ },
+ {
+  "name": "blood07.ogg",
+  "size": 3170175,
+  "need": "music",
+  "pieces": [
+   "ba9cca14377999606d1620f6088e3e3edb76bcb30e34d54630c40b06ee798c11"
+  ]
+ },
+ {
+  "name": "blood08.ogg",
+  "size": 2743486,
+  "need": "music",
+  "pieces": [
+   "a726bae2b31d2b401457c5f5a1046f701b8e522e0f4e896cc159141dfeadf577"
+  ]
+ },
+ {
+  "name": "blood09.ogg",
+  "size": 2040006,
+  "need": "music",
+  "pieces": [
+   "5389444f265de4c7f70786c562211cce5e48e0e6cdf193887ff1a0a8861c8894"
+  ]
+ }
+]

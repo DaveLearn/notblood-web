@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>NotBlood</title>
+<style>
+  /* --u: one line of the game's 200-line screen, as the menu shows it. */
+  :root { --u: min(calc(100vh / 256), calc(100vw / 285)); --red: #b01510; --bone: #d9cdb8; --dim: #a09483; --edge: #5a2a24; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--bone); font: 17px/1.5 Georgia, "Times New Roman", serif; overflow: hidden; }
+  #stage { position: fixed; inset: 0; display: grid; place-items: center; }
+  #canvas { display: block; outline: none; image-rendering: auto; }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+  #menu { position: fixed; inset: 0; z-index: 3; background: #000; }
+  #menu main { position: absolute; inset: 0; overflow: auto; scrollbar-color: #5a2a24 #0000; display: flex; flex-direction: column; align-items: center; padding: calc(var(--u) * 13) 20px 16px; }
+  #menu canvas:not(#scene) { display: block; image-rendering: pixelated; }
+  main > section { display: flex; flex-direction: column; align-items: center; width: 100%; margin: auto 0; }
+  .logo { margin: 0; }
+  .plate { margin: 0 0 18px; min-height: 22px; font: 700 34px/1.2 Georgia, serif; color: var(--bone); text-align: center; text-shadow: 0 2px 0 #000; }
+  .panel { width: min(580px, 100%); padding: 18px 22px; background: #070303d9; border: 1px solid var(--edge); }
+  .panel > :first-child { margin-top: 0; } .panel > :last-child { margin-bottom: 0; }
+  p { margin: 0 0 14px; } a { color: #f0dfc4; } .soft { color: var(--dim); font-size: 15px; }
+  ol { margin: 0 0 14px; padding-left: 1.3em; } ol li { margin: 0 0 6px; }
+
+  /* Menu lines: dim, and throbbing when picked, like the game's. */
+  .items { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 3); margin: calc(var(--u) * 5) 0; }
+  .item { appearance: none; border: 0; background: none; padding: 2px 14px; cursor: pointer; color: #c9bfae; font: 700 26px/1.25 Georgia, serif; text-shadow: 0 2px 0 #000; filter: brightness(.62); }
+  .item:not(.drawn) { filter: brightness(.92); }
+  .item:hover, .item:focus { outline: none; color: #fff; filter: none; animation: throb .55s ease-in-out infinite alternate; }
+  .item:focus-visible { outline: 1px dotted #f0dfc488; outline-offset: 1px; }
+  .item:disabled, .item.drawn:disabled { filter: brightness(.32); animation: none; cursor: default; }
+  @keyframes throb { from { filter: brightness(.7); } to { filter: brightness(1.25); } }
+  @media (prefers-reduced-motion: reduce) { .item:hover, .item:focus { animation: none; filter: brightness(1.25); } }
+
+  .pick { display: inline-block; padding: 10px 18px; color: #fff; background: #6f0d09; border: 1px solid #c0332a; cursor: pointer; font-weight: 700; }
+  .pick.quiet { background: #1c0d0b; border-color: var(--edge); color: var(--bone); font-weight: 400; }
+  .pick:hover { background: #941510; } .pick.quiet:hover { background: #33150f; }
+  .pick:focus-within { outline: 2px solid var(--bone); outline-offset: 2px; }
+  .pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .picks { display: flex; flex-wrap: wrap; gap: 10px; }
+  #drop { padding: 18px; margin: 0 0 14px; border: 2px dashed var(--edge); background: #0009; } #drop.over { border-color: var(--bone); background: #3a0d0aaa; } #drop > :last-child { margin-bottom: 0; }
+  form { display: grid; grid-template-columns: auto 1fr; gap: 9px 18px; align-items: center; margin: 0 0 14px; }
+  select, input[type=text] { font: inherit; width: 100%; min-width: 0; color: var(--bone); background: #120706; border: 1px solid var(--edge); border-radius: 0; padding: 6px 9px; }
+  select:focus-visible, input[type=text]:focus-visible { outline: 2px solid var(--bone); outline-offset: 1px; } select:disabled { opacity: .45; }
+  ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--edge); } ul:empty { display: none; }
+  ul li { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid var(--edge); overflow-wrap: anywhere; } ul li span { color: var(--dim); flex: none; }
+  progress { display: block; width: 100%; height: 14px; margin: 0 0 10px; appearance: none; border: 1px solid var(--edge); background: #120706; }
+  progress::-webkit-progress-bar { background: #120706; } progress::-webkit-progress-value { background: linear-gradient(#e0392c, #8a0f0a); } progress::-moz-progress-bar { background: linear-gradient(#e0392c, #8a0f0a); }
+  .msg:empty { display: none; } #error { width: min(580px, 100%); margin: 12px 0 0; padding: 10px 14px; background: #3a0806e6; border: 1px solid #c0332a; color: #ffd9cf; white-space: pre-wrap; }
+  footer { margin-top: 10px; font-size: 14px; } footer a { color: var(--dim); }
+
+  #focus { position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; background: #000a; cursor: pointer; }
+  #focus b { font-size: 24px; padding: 12px 28px; background: #000c; border: 1px solid var(--red); } #focus span { padding: 4px 10px; background: #000c; font-size: 15px; }
+  #console { position: fixed; right: 12px; top: 58px; z-index: 4; width: min(600px, calc(100vw - 24px)); background: #070303f2; border: 1px solid var(--edge); }
+  #console pre { margin: 0; padding: 10px 12px; height: min(46vh, 420px); overflow: auto; font: 13px/1.45 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-color: #5a2a24 #0000; }
+  #console input { width: 100%; font: 14px ui-monospace, monospace; color: #fff; background: #120706; border: 0; border-top: 1px solid var(--edge); padding: 10px 12px; } #console input:focus-visible { outline: 2px solid var(--bone); outline-offset: -2px; }
+  #bar { position: fixed; top: 12px; right: 12px; z-index: 4; display: flex; gap: 8px; }
+  #bar button { font: 14px/1.2 Georgia, serif; color: var(--bone); padding: 7px 12px; background: #000d; border: 1px solid var(--edge); cursor: pointer; } #bar button:hover { background: #32120e; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas></div>
+<div id="menu"><canvas id="scene" aria-hidden="true"></canvas><main>
+  <section id="install" hidden>
+    <h1 class="logo">NotBlood</h1>
+    <h2 class="plate">Install the game</h2>
+    <div class="panel">
+      <p>Bring your own copy of Blood 1.21. It stays in this browser, so you only do this once.</p>
+      <ol>
+        <li>On <a href="https://www.gog.com/account" target="_blank" rel="noopener">GOG</a>, download the <b>Linux</b> version of One Unit Whole Blood. (<a href="https://www.gog.com/game/one_unit_whole_blood" target="_blank" rel="noopener">Buy it</a> if you don't have it.)</li>
+        <li>Drop the zip below. There's no need to unpack it.</li>
+      </ol>
+      <div id="drop">
+        <div class="picks" id="picks"><label class="pick">Choose the zip<input id="files" type="file" multiple></label><label class="pick quiet">Choose an installed Blood folder<input id="folder" type="file" webkitdirectory multiple></label></div>
+        <progress id="installbar" max="1" value="0" hidden></progress>
+        <p class="msg" id="importmsg" role="status"></p>
+      </div>
+    </div>
+    <div class="items" id="installback"><button class="item" id="importback">Back</button></div>
+  </section>
+  <section id="home" hidden>
+    <h1 class="logo">NotBlood</h1>
+    <div class="items">
+      <button class="item" id="play">Single player</button>
+      <button class="item" id="cryptic" hidden>Cryptic Passage</button>
+      <button class="item" id="hostbtn">Host a match</button>
+      <button class="item" id="back">Quit to Netfest</button>
+    </div>
+  </section>
+  <section id="joining" hidden>
+    <h1 class="logo">NotBlood</h1>
+    <div class="panel" style="width:min(380px,100%)">
+      <p>You've been invited to a match.</p>
+      <form onsubmit="return false" style="margin:0"><label for="gname">Your name</label><input id="gname" type="text" maxlength="15" autocomplete="off"></form>
+    </div>
+    <div class="items"><button class="item" id="join">Join the match</button></div>
+  </section>
+  <section id="choose" hidden>
+    <h2 class="plate">Install the game</h2>
+    <div class="panel">
+      <p>You need Blood's files to play. They can come from the player hosting this match, or from your own copy. They stay in this browser, so you only do this once.</p>
+      <p style="font-size:20px"><b>Do you own a licensed copy of Blood 1.21 (retail)?</b></p>
+      <p class="soft">If you don't, <a href="https://www.gog.com/game/one_unit_whole_blood" target="_blank" rel="noopener">buy it on GOG</a> first.</p>
+    </div>
+    <div class="items"><button class="item" id="own">Yes: get it from the host</button><button class="item" id="ownfiles">Use my own files</button></div>
+  </section>
+  <section id="lobby" hidden>
+    <h2 class="plate">Host a match</h2>
+    <div class="panel">
+      <form id="rules" onsubmit="return false">
+        <label for="hname">Your name</label><input id="hname" type="text" maxlength="15" autocomplete="off">
+        <label for="mode">Game</label><select id="mode"><option value="1">BloodBath (everyone for themselves)</option><option value="2">Teams</option><option value="0">Co-op</option></select>
+        <label for="level">Level</label><select id="level"></select>
+        <label for="frags" id="fragslabel">Frag limit</label><select id="frags"><option value="">None</option><option>5</option><option selected>10</option><option>20</option><option>30</option><option>50</option></select>
+        <label for="time">Time limit</label><select id="time"><option value="">None</option><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="20">20 minutes</option><option value="30">30 minutes</option></select>
+        <label for="dudes">Monsters</label><select id="dudes"><option value="0">None</option><option value="1">Yes</option><option value="2">Yes, and they respawn</option></select>
+      </form>
+      <p class="soft">Send the invite link to up to 7 friends. Nobody can join once the match has started.</p>
+      <ul id="players"></ul>
+    </div>
+    <div class="items"><button class="item" id="invite" disabled>Creating invite link</button><button class="item" id="start" disabled>Start match</button><button class="item" id="lobbyback">Back</button></div>
+  </section>
+  <section id="waiting" hidden>
+    <h2 class="plate" id="waittitle">Connecting to the host</h2>
+    <div class="panel">
+      <progress id="progress" max="1" value="0" hidden></progress>
+      <p id="status" role="status">The host needs to keep their page open.</p>
+      <ul id="others"></ul>
+    </div>
+    <div class="items"><button class="item" id="cancel" hidden>Use my own files instead</button></div>
+  </section>
+  <p id="error" class="msg" role="alert"></p>
+  <footer><a href="SOURCE.md">Source and licences</a></footer>
+</main></div>
+<div id="focus" hidden><b>Click to play</b><span>Esc lets go of the mouse. Shift+Backspace opens the game menu.</span></div>
+<div id="bar" hidden><button id="consolebtn" aria-expanded="false" hidden>Host console</button><button id="fullscreen">Fullscreen</button></div>
+<div id="console" hidden><pre id="consoleout" tabindex="0" aria-label="Console output"></pre><input id="consolein" aria-label="Command" placeholder="Type a command, or help" autocomplete="off" spellcheck="false"></div>
+<script src="peerfiles.js?v=cd73866c59f5"></script>
+<script src="netplay.js?v=cd73866c59f5"></script>
+<script src="files.js?v=cd73866c59f5"></script>
+<script src="art.js?v=cd73866c59f5"></script>
+<script src="menu.js?v=cd73866c59f5"></script>
+<script>
+'use strict';
+// URL options:
+//   join=<code>&h=<host peer id>   join a hosted match (from the invite link)
+//   via=torrent   WebRTC signalling over BitTorrent trackers (default Nostr)
+//   lan=1         no STUN: only players on the same network can connect
+//   lines=<n>     most lines to render (default 1440)
+//   args=<...>    extra engine arguments, ; between them
+const params = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id);
+const canvas = $('canvas');
+const BUILD = 'cd73866c59f5', V = `?v=${BUILD}`;
+const netOptions = { appId: 'notblood-web', via: params.get('via'), lan: params.get('lan') === '1', log };
+
+window.nbLog = [];   // recent output, for debugging
+function log(text) {
+  console.log(text);
+  nbLog.push(text);
+  if (nbLog.length > 5000) nbLog.splice(0, 1000);
+  if (window.consoleLine) consoleLine(text);
+}
+function show(id) {
+  for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== id;
+  $('error').textContent = '';
+  bloodMenu.screen(id === 'home' || id === 'joining');
+  bloodMenu.resume();
+  const first = document.querySelector(`#${id} .item:not([hidden]):not(:disabled)`);
+  if (first && (id === 'home' || id === 'joining')) first.focus({ preventScroll: true });
+}
+const megabytes = (n) => `${Math.round(n / 1e6)} MB`;
+
+// ---- Names ------------------------------------------------------------
+function storedName() {
+  let n = localStorage.getItem('notblood-name');
+  if (!n) n = 'Player ' + (10 + Math.floor(Math.random() * 90));
+  return n;
+}
+const cleanName = (n) => String(n).replace(/[^\x20-\x7e]|[\^"\\]/g, '').trim().slice(0, 15) || 'Player';
+for (const id of ['gname', 'hname']) { $(id).value = storedName(); $(id).onchange = () => { $(id).value = cleanName($(id).value); localStorage.setItem('notblood-name', $(id).value); }; }
+
+// ---- Getting the game files -------------------------------------------
+let fileList;
+const ready = (async () => {
+  const res = await fetch('blood-files.json' + V);
+  if (!res.ok) throw new Error(`blood-files.json: HTTP ${res.status}`);
+  fileList = await res.json();
+  await bloodFiles.open(fileList);
+  await installed();
+})();
+ready.catch(fail);
+bloodMenu.start($('scene'));
+// Once the game is there the menu is drawn with its own art.
+async function installed() {
+  $('cryptic').hidden = !(await hasCryptic());
+  if ((await bloodFiles.missing('base')).length) return false;
+  try { await bloodMenu.useFiles(await bloodFiles.all()); } catch (e) { console.warn('Menu art:', e); }   // plain, but it works
+  return true;
+}
+const hasCryptic = async () => !(await bloodFiles.missing('cryptic')).length;
+
+// Asks for the player's own files. Resolves true once the game has what it
+// needs, or false if they go back.
+let importDone = null;
+// canGoBack: false on the first visit, when there is nothing to go back to.
+function askForFiles(canGoBack = true) {
+  show('install');
+  $('importmsg').textContent = '';
+  $('installback').hidden = !canGoBack;
+  return new Promise((resolve) => (importDone = resolve));
+}
+async function take(getFiles) {
+  const msg = $('importmsg'), bar = $('installbar');
+  if (!bar.hidden) return;   // one at a time
+  $('picks').hidden = true;
+  bar.hidden = false;
+  bar.removeAttribute('value');
+  try {
+    msg.textContent = 'Looking for the game…';
+    const { added, wrong, installer } = await bloodFiles.add(await getFiles(), (t, part) => { msg.textContent = t; if (part !== undefined) bar.value = part; });
+    const missing = await bloodFiles.missing('base');
+    if (!missing.length) { await installed(); importDone(true); return; }
+    if (wrong.length) msg.textContent = `These are from a different version of Blood: ${wrong.join(', ')}. This needs version 1.21.`;
+    else if (!added && installer) msg.textContent = "This page can't open the Windows installer. Download the Linux version from GOG instead, or install Blood and choose its folder.";
+    else if (!added) msg.textContent = "Blood wasn't in there. Choose the folder or zip that has BLOOD.RFF in it.";
+    else msg.textContent = `Still missing: ${missing.map((f) => f.name).join(', ')}.`;
+  } catch (e) {
+    console.error(e);
+    msg.textContent = e.name === 'QuotaExceededError' ? "This browser doesn't have room for the files (about 110 MB)." : 'Could not read the files: ' + e.message;
+  } finally {
+    bar.hidden = true;
+    $('picks').hidden = false;
+  }
+}
+for (const id of ['folder', 'files']) $(id).onchange = (e) => { const f = [...e.target.files]; e.target.value = ''; take(async () => f); };
+$('importback').onclick = () => importDone(false);
+$('drop').ondragover = (e) => { e.preventDefault(); $('drop').classList.add('over'); };
+$('drop').ondragleave = () => $('drop').classList.remove('over');
+$('drop').ondrop = (e) => { e.preventDefault(); $('drop').classList.remove('over'); const got = bloodFiles.dropped(e.dataTransfer); take(() => got); };
+addEventListener('dragover', (e) => e.preventDefault());
+addEventListener('drop', (e) => e.preventDefault());
+
+async function haveFiles() {
+  await ready;
+  return !(await bloodFiles.missing('base')).length || askForFiles();
+}
+
+// ---- Levels, from the player's own BLOOD.INI --------------------------
+async function readLevels(ini) {
+  const f = fileList.find((x) => x.name.toUpperCase() === ini), blob = f && await bloodFiles.get(f);
+  if (!blob) return [];
+  const sections = {};
+  let cur = {};
+  for (const line of (await blob.text()).split(/\r?\n/)) {
+    const head = line.match(/^\s*\[(.+?)\]/), pair = line.match(/^\s*([^;=\s]+)\s*=\s*(.*?)\s*$/);
+    if (head) cur = sections[head[1].toLowerCase()] = {};
+    else if (pair) cur[pair[1].toLowerCase()] = pair[2];
+  }
+  const out = [];
+  for (let e = 1; sections['episode' + e]; e++) {
+    const ep = sections['episode' + e], levels = [];
+    for (let m = 1; ep['map' + m]; m++) levels.push({ m, title: (sections[ep['map' + m].toLowerCase()] || {}).title || ep['map' + m] });
+    out.push({ e, title: ep.title || 'Episode ' + e, fight: !!Number(ep.bloodbathonly || 0), levels });
+  }
+  return out;
+}
+const levelsOf = {};   // ini -> episodes
+async function fillLevels() {
+  const sel = $('level');
+  sel.textContent = '';
+  for (const ini of ['BLOOD.INI', ...(await hasCryptic() ? ['CRYPTIC.INI'] : [])]) {
+    for (const ep of (levelsOf[ini] = await readLevels(ini))) {
+      const g = document.createElement('optgroup');
+      g.label = ep.title;
+      for (const l of ep.levels) g.append(new Option(l.title, `${ini}|${ep.e}|${l.m}`));
+      g.dataset.fight = ep.fight ? 1 : '';
+      sel.append(g);
+    }
+  }
+  pickLevel();
+}
+// A level that suits the mode: the first BloodBath one, or the campaign's start.
+function pickLevel() {
+  const coop = $('mode').value === '0';
+  const g = [...$('level').children].find((x) => !!x.dataset.fight !== coop) || $('level').firstChild;
+  if (g) $('level').value = g.firstChild.value;
+  $('dudes').value = coop ? '1' : '0';
+  $('fragslabel').textContent = coop ? 'Lives' : 'Frag limit';
+  if (coop) $('frags').value = '';
+  $('time').disabled = coop;
+}
+$('mode').onchange = pickLevel;
+
+// ---- Hosting ----------------------------------------------------------
+const players = new Map();   // guest -> {name, state}
+let hosting = null, shared = null;
+function roster() {
+  return [{ name: cleanName($('hname').value), state: 'Host' }, ...[...players.values()].map(({ name, state }) => ({ name, state }))];
+}
+function drawList(ul, list) {
+  ul.textContent = '';
+  for (const p of list) { const li = document.createElement('li'), s = document.createElement('span'); s.textContent = p.state; li.append(p.name, s); ul.append(li); }
+}
+function updateLobby() {
+  if (!hosting || hosting.started) return;
+  const list = roster(), here = [...players.values()], set = here.filter((p) => p.ready).length;
+  drawList($('players'), list);
+  for (const g of players.keys()) g.send({ t: 'players', list });
+  // Everyone in the lobby has to be ready, or they would be left behind.
+  $('start').disabled = !set || set !== here.length;
+  bloodMenu.label($('start'), !here.length ? 'Waiting for players' : set !== here.length ? 'Waiting for everyone' : `Start with ${set + 1} players`);
+}
+$('hname').addEventListener('change', updateLobby);
+
+async function openLobby() {
+  if (!(await haveFiles())) { show('home'); return; }
+  show('lobby');
+  await fillLevels();
+  shared = shared || await bloodFiles.shareable();
+  if (hosting) { updateLobby(); return; }
+  hosting = await netplay.host({ ...netOptions,
+    onConnection: (pc, g) => {
+      if (players.size >= 7) { setTimeout(() => g.send({ t: 'full' }), 1000); return; }
+      players.set(g, { name: 'Someone', state: 'Connecting', ready: false });
+      // Nothing is sent until they confirm they own Blood.
+      const total = [...shared.values()].reduce((n, b) => n + b.size, 0);
+      peerFilesServe(peerFilesChannel(pc), shared, { log, mustOwn: true, onProgress: (sent) => {
+        const p = players.get(g);
+        if (p && !p.ready) { p.state = `Getting the files, ${Math.min(99, Math.floor(100 * sent / total))}%`; updateLobby(); }
+      } });
+      updateLobby();
+    },
+    onMessage: (g, m) => {
+      const p = players.get(g);
+      if (!p) return;
+      if (m.t === 'hello') { p.name = cleanName(m.name); p.ready = !!m.ready; p.state = p.ready ? 'Ready' : 'Needs the game files'; if (m.build !== BUILD) { g.send({ t: 'version' }); p.ready = false; p.state = 'Has a different version of this page'; } }
+      updateLobby();
+    },
+    onLeave: (g) => { players.delete(g); updateLobby(); },
+  });
+  const link = new URL(location.pathname, location.href);
+  for (const [k, v] of Object.entries(hosting.invite)) link.searchParams.set(k, v);
+  for (const k of ['via', 'lan']) if (params.get(k)) link.searchParams.set(k, params.get(k));
+  window.nbInviteLink = link.toString();
+  log('[net] invite link: ' + nbInviteLink);
+  const btn = $('invite');
+  btn.disabled = false;
+  bloodMenu.label(btn, 'Copy invite link');
+  btn.onclick = async () => {
+    if (await copyText(nbInviteLink)) bloodMenu.label(btn, 'Copied'); else prompt('Invite link:', nbInviteLink);
+    setTimeout(() => bloodMenu.label(btn, 'Copy invite link'), 1500);
+  };
+  updateLobby();
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* not allowed: try the old way */ }
+  const t = Object.assign(document.createElement('textarea'), { value: text });
+  document.body.append(t);
+  t.select();
+  const ok = document.execCommand('copy');
+  t.remove();
+  return ok;
+}
+$('start').onclick = () => {
+  const [ini, e, m] = $('level').value.split('|');
+  const guests = [...players].filter(([, p]) => p.ready).map(([g]) => g);
+  if (!guests.length) return;
+  hosting.started = true;
+  hosting.close();
+  for (const g of guests) g.send({ t: 'start', ini });
+  const coop = $('mode').value === '0';
+  const args = ['-server', String(guests.length + 1), '-auto', '-mp_mode', $('mode').value, '-mp_level', e, m, '-mp_dudes', $('dudes').value, '-mp_weaps', '1', '-mp_items', '2'];
+  if ($('frags').value) args.push('-mp_score', $('frags').value);
+  if ($('time').value && !coop) args.push('-mp_time', $('time').value);
+  hosting.ini = ini;
+  hostConsole();
+  run(args, { ini, name: cleanName($('hname').value), net: hosting.net }).catch(fail);
+};
+$('lobbyback').onclick = () => { if (!players.size || confirm('Close the lobby? Everyone in it will be disconnected.')) location.href = location.pathname; };
+
+// ---- Joining ----------------------------------------------------------
+function waiting(title, text = '') {
+  show('waiting');
+  bloodMenu.label($('waittitle'), title);
+  $('status').textContent = text;
+  $('progress').hidden = $('cancel').hidden = true;
+}
+async function joinMatch() {
+  await ready;
+  const name = cleanName($('gname').value);
+  localStorage.setItem('notblood-name', name);
+  let filesChannel = null, started = false, stopped = false;
+  const stop = (why) => { if (stopped || started) return; stopped = true; waiting('No match', why); $('others').textContent = ''; };
+  waiting('Connecting to the host', 'The host needs to keep their page open.');
+  const link = await netplay.connect(params.get('join'), params.get('h'), { ...netOptions,
+    onConnection: (pc) => (filesChannel = peerFilesChannel(pc)),
+    onMessage: (m) => {
+      if (m.t === 'players' && !started) drawList($('others'), m.list || []);
+      if (m.t === 'late') stop('This match has already started. Ask the host for a new invite.');
+      if (m.t === 'full') stop('This match is full.');
+      if (m.t === 'version') stop('The host has a different version of this page. Both of you should reload it.');
+      if (m.t === 'start' && !started) {
+        started = true;
+        const ini = m.ini === 'CRYPTIC.INI' ? 'CRYPTIC.INI' : 'BLOOD.INI';
+        run(['-client', netplay.HOST_IP, '-netretry', '-quick'], { ini, name, net: link.net }).catch(fail);
+      }
+    },
+    onLost: () => {
+      if (!started) { stop('The host closed the match.'); return; }
+      if (leaving) return;
+      leaving = true;
+      const go = () => (location.href = location.pathname + '?ended');
+      if (window.nb) nb.FS.syncfs(false, go); else go();
+    },
+  });
+  const hello = (isReady) => link.send({ t: 'hello', name, ready: isReady, build: BUILD });
+  const complete = async () => !(await bloodFiles.missing('base')).length;
+  hello(false);
+  while (!(await complete())) {
+    show('choose');
+    const own = await new Promise((resolve) => { $('own').onclick = () => resolve(true); $('ownfiles').onclick = () => resolve(false); });
+    if (stopped) return;
+    if (!own) { await askForFiles(); continue; }
+    // The player has confirmed that they own Blood 1.21.
+    const cancel = new AbortController();
+    waiting('Installing', 'Asking the host…');
+    $('progress').hidden = $('cancel').hidden = false;
+    $('progress').value = 0;
+    const given = new Promise((resolve) => ($('cancel').onclick = () => { cancel.abort(); resolve('cancelled'); }));
+    const client = new PeerFilesClient(filesChannel);
+    client.confirmOwned();
+    const want = (await bloodFiles.missing()).filter((f) => f.need !== 'music');
+    try {
+      const job = bloodFiles.fromHost(client, want, (got, total) => { $('progress').value = got / total; $('status').textContent = `${megabytes(got)} of ${megabytes(total)}`; }, cancel.signal);
+      job.catch(() => {});
+      if (await Promise.race([job, given]) === 'cancelled') await askForFiles();
+    } catch (e) {
+      console.warn(e);
+      if (stopped) return;
+      await askForFiles();
+      if (!(await complete())) $('importmsg').textContent = `Couldn't get the files from the host: ${e.message}`;
+    }
+  }
+  if (stopped) return;
+  await installed();
+  waiting('Ready', 'Waiting for the host to start the match.');
+  hello(true);
+}
+
+// ---- Running the game -------------------------------------------------
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = resolve; s.onerror = () => reject(new Error('Could not load ' + src));
+    document.head.appendChild(s);
+  });
+}
+// What the engine should render: the window's shape at its own resolution,
+// within limits (it draws in software). It draws any shape undistorted, but
+// below 4:3 its status bar no longer fits, and it refuses anything under
+// 640x400, so those windows get bars instead.
+let maxLines = Number(params.get('lines')) || 1440;
+const NARROWEST = 4 / 3, WIDEST = 32 / 9, MAX_PIXELS = 3440 * 1440;
+function renderSize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const ww = Math.max(1, innerWidth), wh = Math.max(1, innerHeight);
+  const r = Math.min(WIDEST, Math.max(NARROWEST, ww / wh));
+  let h = Math.min(wh, ww / r) * dpr;   // the largest picture of that shape that fits
+  h = Math.min(h, maxLines, Math.sqrt(MAX_PIXELS / r));
+  h = Math.max(480, Math.round(h / 2) * 2);
+  return [Math.round(h * r / 2) * 2, h];
+}
+// Shows the picture as large as fits without stretching it.
+function fitCanvas() {
+  const w = canvas.width, h = canvas.height, k = Math.min(innerWidth / w, innerHeight / h);
+  canvas.style.setProperty('width', w * k + 'px', 'important');
+  canvas.style.setProperty('height', h * k + 'px', 'important');
+}
+let resizeTimer = 0;
+addEventListener('resize', () => {
+  if (!window.nb) return;
+  fitCanvas();   // at once; the game follows when the window settles
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (window.nb) nb._nb_resize(...renderSize()); }, 200);
+});
+
+// The game draws in software, so a big window can be too much for a slower
+// computer: frames that miss the display's beat halve the frame rate. If that
+// keeps happening, draw fewer lines.
+const pace = { frames: 0, work: 0, slow: 0 };
+setInterval(() => {
+  const s = window.nb && nb.nbScreen;
+  if (!s || document.hidden || params.has('lines')) { pace.frames = 0; return; }
+  const n = s.frames - pace.frames, ms = (s.work - pace.work) / n;
+  const first = !pace.frames;
+  pace.frames = s.frames; pace.work = s.work;
+  if (first || n < 20) return;
+  pace.slow = ms > 14 ? pace.slow + 1 : 0;   // a 60 Hz display allows 16.7
+  if (pace.slow < 3 || canvas.height <= 720) return;
+  pace.slow = 0;
+  maxLines = Math.max(720, Math.round(canvas.height * 0.85));
+  log(`[page] a frame takes ${ms.toFixed(1)} ms: drawing ${maxLines} lines instead of ${canvas.height}`);
+  nb._nb_resize(...renderSize());
+}, 2000);
+
+const CFG = '/home/blood/.config/notblood/notblood.cfg';
+function setConfig(FS, section, values) {
+  let text = '';
+  try { text = FS.readFile(CFG, { encoding: 'utf8' }); } catch (e) { /* first run */ }
+  for (const [k, v] of Object.entries(values)) {
+    const line = new RegExp(`^${k}\\s*=.*$`, 'm');
+    if (line.test(text)) text = text.replace(line, `${k} = ${v}`);
+    else if (text.includes(`[${section}]`)) text = text.replace(`[${section}]`, `[${section}]\n${k} = ${v}`);
+    else text = `[${section}]\n${k} = ${v}\n` + text;
+  }
+  FS.writeFile(CFG, text);
+}
+// The engine runs on from browser callbacks, where its errors would otherwise
+// only reach the browser's console.
+addEventListener('unhandledrejection', (e) => { if (window.nb && !leaving && e.reason instanceof WebAssembly.RuntimeError) crashed(e.reason); });
+addEventListener('error', (e) => { if (window.nb && !leaving && e.error instanceof WebAssembly.RuntimeError) crashed(e.error); });
+function crashed(e) { window.nb = null; fail(new Error('The game crashed: ' + e.message)); }
+let leaving = false;
+async function run(args, { ini, name, net }) {
+  waiting('Starting', 'Loading the game…');
+  if (!document.createElement('canvas').getContext('webgl2')) throw new Error("This browser can't show the game: WebGL 2 is off or missing. Try turning on hardware acceleration in its settings.");
+  const [pk3] = await Promise.all([fetch('notblood.pk3' + V).then((r) => { if (!r.ok) throw new Error(`notblood.pk3: HTTP ${r.status}`); return r.arrayBuffer(); }), loadScript('notblood.js' + V)]);
+  let Module;
+  Module = await createNotBlood({
+    canvas, print: log, printErr: log, locateFile: (p) => p + V,
+    preRun: [(M) => { M.ENV.HOME = '/home/blood'; }],
+    nbResized: fitCanvas,
+    nbEnded: gameEnded,
+    quit: (code, e) => { gameEnded(code); throw e; },
+    onAbort: (e) => fail(new Error('The game stopped: ' + e)),
+  });
+  const FS = Module.FS;
+  FS.mkdirTree('/home/blood');
+  // Settings and saved games are kept in this browser.
+  try {
+    FS.mount(Module.IDBFS, { autoPersist: true }, '/home/blood');
+    await new Promise((ok, bad) => FS.syncfs(true, (e) => (e ? bad(e) : ok())));
+  } catch (e) { log('Settings and saves will not be kept: ' + e); }
+  FS.mkdirTree('/home/blood/.config/notblood');
+  FS.mkdirTree('/blood');
+  for (const [file, blob] of await bloodFiles.all()) FS.writeFile('/blood/' + file.toUpperCase(), new Uint8Array(await blob.arrayBuffer()), { canOwn: true });
+  FS.writeFile('/blood/notblood.pk3', new Uint8Array(pk3));
+  // NotBlood's own style, rather than asking which one on the first run.
+  setConfig(FS, 'Setup', { FirstLaunch: 0 });
+  const [w, h] = renderSize();
+  setConfig(FS, 'Screen Setup', { ScreenWidth: w, ScreenHeight: h, ScreenMode: 0, ScreenBPP: 8 });
+  FS.chdir('/blood');   // the engine looks for the game where it starts
+  if (net) Module.qznet = net;
+  window.nb = Module;
+  $('menu').hidden = true;
+  bloodMenu.stop();
+  // The click that started the game usually still counts, so go straight in.
+  engage();
+  const extra = (params.get('args') || '').split(';').filter(Boolean);
+  Module.callMain(['-nosetup', '-g', 'notblood.pk3', '-ini', ini, '-nodemo', ...(name ? ['-pname', name] : []), ...args, ...extra]);
+}
+// Called by the engine when it's done: 0 the player quit, 3 the match is
+// over, anything else is an error.
+function gameEnded(code) {
+  if (leaving) return;
+  log('[game] ended with ' + code);
+  leaving = true;
+  nb.FS.syncfs(false, () => {
+    if (!code || code === 3) { location.href = location.pathname + (code && !hosting ? '?ended' : ''); return; }
+    window.nb = null;
+    const why = nbLog.filter((l) => /ERROR|FATAL/.test(l)).pop();
+    fail(new Error('The game stopped.' + (why ? ' ' + why.replace(/^.*?\|\s*/, '') : '')));
+  });
+}
+
+// ---- The host's console -----------------------------------------------
+const MODES = { coop: 0, bloodbath: 1, teams: 2 }, MONSTERS = { none: 0, yes: 1, respawn: 2 };
+const command = (line) => nb && nb.ccall('nb_command', null, ['string'], [line]);
+// Anything left at -1 stays as it is.
+const match = ({ mode = -1, e = -1, m = -1, limit = -1, time = -1, monsters = -1 }) => command(`match ${mode} ${e} ${m} ${limit} ${time} ${monsters}`);
+function hostConsole() {
+  const out = $('consoleout'), input = $('consolein'), lines = [], past = [];
+  let at = 0;
+  const say = (text) => {
+    const low = out.scrollTop + out.clientHeight > out.scrollHeight - 30;
+    for (const l of String(text).split('\n')) lines.push(l);
+    if (lines.length > 400) lines.splice(0, 100);
+    if (!$('console').hidden) { out.textContent = lines.join('\n'); if (low) out.scrollTop = out.scrollHeight; }
+  };
+  window.consoleLine = (t) => { const l = t.replace(/^\s*[\d.]+s\s+\w+\|\s?/, ''); if (l.trim()) say(l); };
+  const levels = () => levelsOf[hosting.ini].flatMap((ep) => ep.levels.map((l) => ({ e: ep.e, m: l.m, title: l.title, ep: ep.title })));
+  const number = (v, max) => { if (!/^\d+$/.test(v) || Number(v) > max) throw new Error(`Give a number from 0 to ${max}. 0 means no limit.`); return Number(v); };
+  const choice = (v, of) => { if (!(v in of)) throw new Error(`Choose one of: ${Object.keys(of).join(', ')}.`); return of[v]; };
+  const commands = {
+    help: ['', 'this list', () => Object.entries(commands).map(([n, [a, h]]) => `${(n + ' ' + a).padEnd(34)} ${h}`).join('\n') + '\nLevel and rule changes restart the match for everyone. Anything else goes to the game\'s own console.'],
+    levels: ['', 'all levels, with their numbers', () => { let ep = ''; return levels().map((l, i) => (l.ep !== ep ? `${ep = l.ep}\n` : '') + `  ${i + 1}  ${l.title}`).join('\n'); }],
+    level: ['<number or name>', 'change the level', (v) => {
+      const all = levels(), l = /^\d+$/.test(v) ? all[v - 1] : all.find((x) => x.title.toLowerCase() === v) || all.find((x) => v && x.title.toLowerCase().includes(v));
+      if (!l) throw new Error('No such level. Type levels for the list.');
+      match(l); return `Changing to ${l.title}.`; }],
+    restart: ['', 'start this level again', () => { match({}); return 'Restarting.'; }],
+    mode: ['bloodbath | teams | coop', 'change the game', (v) => { match({ mode: choice(v, MODES) }); return 'Changing the game.'; }],
+    frags: ['<number>', 'frag limit, or lives in co-op', (v) => { match({ limit: number(v, 255) }); return 'Limit set.'; }],
+    time: ['<minutes>', 'time limit', (v) => { match({ time: number(v, 60) }); return 'Time limit set.'; }],
+    monsters: ['none | yes | respawn', 'monsters', (v) => { match({ monsters: choice(v, MONSTERS) }); return 'Monsters set.'; }],
+    players: ['', 'who is here', () => ['You', ...[...players.values()].map((p) => p.name)].join('\n')],
+    kick: ['<name>', 'remove a player', (v) => {
+      const g = [...players].find(([, p]) => p.name.toLowerCase() === v);
+      if (!g) throw new Error('No player by that name. Type players for the list.');
+      g[0].ch.pc.close(); g[0].ch.lobby.close(); return `Removed ${g[1].name}.`; }],
+    say: ['<text>', 'message everyone', (v, raw) => { if (!raw) throw new Error('Say what?'); command('say ' + raw.replace(/[";]/g, '')); return ''; }],
+    fps: ['on | off', 'frame rate in the corner', (v) => { command('r_showfps ' + choice(v, { off: 0, on: 1 })); return ''; }],
+  };
+  for (const t of ['keydown', 'keypress', 'keyup']) input.addEventListener(t, (e) => e.stopPropagation());   // not for the game
+  input.onkeydown = (e) => {
+    if (e.key === 'Escape') { toggle(false); e.preventDefault(); }
+    if (e.key === 'ArrowUp' && at > 0) { input.value = past[--at]; e.preventDefault(); }
+    if (e.key === 'ArrowDown') { at = Math.min(past.length, at + 1); input.value = past[at] || ''; e.preventDefault(); }
+    if (e.key !== 'Enter' || !input.value.trim()) return;
+    const line = input.value.trim(), name = line.split(/\s+/)[0].toLowerCase(), raw = line.slice(name.length).trim();
+    past.push(line); at = past.length; input.value = '';
+    say('> ' + line);
+    try {
+      if (commands[name]) { const t = commands[name][2](raw.toLowerCase(), raw); if (t) say(t); } else command(line);
+    } catch (err) { say(err.message); }
+    out.scrollTop = out.scrollHeight;
+  };
+  const toggle = (open) => {
+    $('console').hidden = !open;
+    $('consolebtn').setAttribute('aria-expanded', open);
+    if (open) { out.textContent = lines.join('\n'); out.scrollTop = out.scrollHeight; input.focus(); } else $('consolebtn').focus();
+  };
+  $('consolebtn').hidden = false;
+  $('consolebtn').onclick = () => toggle($('console').hidden);
+  say('Type help for the commands.');
+}
+
+// ---- Mouse, keys, fullscreen ------------------------------------------
+// The game has the player's input while `engaged`. It captures the mouse
+// itself, except in its menus. Esc outside a menu is the browser's way to
+// release the mouse, and means letting go of the game.
+let engaged = false, unlockedAt = 0, wasInMenu = false;
+const locked = () => document.pointerLockElement === canvas;
+const inMenu = () => !!(window.nb && nb._nb_in_menu());
+function updateFocus() {
+  $('focus').hidden = !window.nb || engaged;
+  $('bar').hidden = !window.nb || (engaged && !inMenu());
+}
+function engage() {
+  engaged = true;
+  $('console').hidden = true;
+  unlockedAt = performance.now();
+  canvas.focus();
+  nb._nb_away(0);
+  if (!inMenu()) capture();
+  updateFocus();
+}
+// The engine also lets go of the mouse, for its menus. That isn't the
+// player's Esc, even if the menu has already gone again.
+let byGame = false;
+const unlockMouse = () => Document.prototype.exitPointerLock.call(document);
+document.exitPointerLock = () => { if (locked()) { byGame = true; unlockMouse(); } };
+function letGo() {
+  if (!engaged) return;
+  engaged = false;
+  if (locked()) unlockMouse();
+  nb._nb_away(1);
+  updateFocus();
+}
+// The engine asks for the mouse too, as it starts and on later clicks. It may
+// only have it while the player is in the game.
+const lockMouse = (o) => Element.prototype.requestPointerLock.call(canvas, o);
+canvas.requestPointerLock = (o) => (engaged && !locked() ? lockMouse(o) : Promise.resolve());
+function capture() {
+  // Refused: ask for a click.
+  const plain = () => { const q = lockMouse(); if (q && q.catch) q.catch(() => { if (!locked() && !inMenu()) letGo(); }); };
+  try { const p = lockMouse({ unadjustedMovement: true }); if (p && p.catch) p.catch(plain); } catch (e) { plain(); }
+}
+$('focus').onclick = engage;
+document.addEventListener('pointerlockchange', () => {
+  unlockedAt = performance.now();
+  if (window.nb && !locked() && engaged && !inMenu()) { if (byGame) capture(); else letGo(); }
+  byGame = false;
+  updateFocus();
+});
+addEventListener('blur', () => { if (window.nb) letGo(); });
+// Capture the mouse again when a menu closes. If the browser says no (it
+// makes you wait a moment after Esc), ask for a click.
+setInterval(() => {
+  if (!window.nb || leaving) return;
+  if (!engaged) nb._nb_away(1);   // a level may have started meanwhile
+  const menu = inMenu();
+  if (engaged && wasInMenu && !menu && !locked()) capture();
+  wasInMenu = menu;
+  if (locked() || menu) unlockedAt = performance.now();
+  else if (engaged && performance.now() - unlockedAt > 1500) letGo();
+  updateFocus();
+}, 100);
+for (const t of ['keydown', 'keypress']) addEventListener(t, (e) => {
+  if (!window.nb || !e.isTrusted) return;
+  if (!engaged) { if (!e.target.closest('input')) e.stopPropagation(); return; }
+  // Browsers keep Esc while the mouse is captured, so this opens the menu.
+  if (t === 'keydown' && e.key === 'Backspace' && e.shiftKey) {
+    e.stopPropagation(); e.preventDefault();
+    const key = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true };
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift', code: 'ShiftLeft', keyCode: 16, which: 16 }));
+    window.dispatchEvent(new KeyboardEvent('keydown', key));
+    setTimeout(() => window.dispatchEvent(new KeyboardEvent('keyup', key)), 60);
+  }
+}, { capture: true });
+$('fullscreen').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+  } catch (e) { console.warn(e); }
+};
+addEventListener('beforeunload', (e) => { if (!leaving && (players.size || (window.nb && nb.qznet))) e.preventDefault(); });
+
+// ---- Menu -------------------------------------------------------------
+function fail(e) {
+  console.error(e);
+  $('menu').hidden = false;
+  $('focus').hidden = $('bar').hidden = true;
+  show(params.has('join') ? 'joining' : 'home');
+  $('error').textContent = e.message || String(e);
+}
+async function solo(ini) {
+  if (await haveFiles()) await run([], { ini }); else show('home');
+}
+$('play').onclick = () => solo('BLOOD.INI').catch(fail);
+$('cryptic').onclick = () => solo('CRYPTIC.INI').catch(fail);
+$('hostbtn').onclick = () => openLobby().catch(fail);
+$('join').onclick = () => joinMatch().catch(fail);
+const NETFEST = 'https://davelearn.github.io/netfest/';
+$('back').onclick = () => {
+  // As the browser's own Back, when that's where the player came from.
+  if (document.referrer.startsWith(NETFEST) && history.length > 1) history.back(); else location.href = NETFEST;
+};
+// Up and down move through a menu, as in the game.
+addEventListener('keydown', (e) => {
+  if ($('menu').hidden || !['ArrowUp', 'ArrowDown'].includes(e.key) || e.target.closest('select, input')) return;
+  const all = [...document.querySelectorAll('main > section:not([hidden]) .item:not([hidden]):not(:disabled)')].filter((b) => b.offsetParent);
+  if (!all.length) return;
+  e.preventDefault();
+  const at = all.indexOf(document.activeElement);
+  all[at < 0 ? 0 : (at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus();
+});
+(async () => {
+  const ended = params.has('ended');
+  if (ended) history.replaceState(null, '', location.pathname);
+  await ready;
+  if (params.has('join') && params.has('h')) { show('joining'); return; }
+  // First things first: there's no game without the files.
+  if ((await bloodFiles.missing('base')).length) await askForFiles(false);
+  show('home');
+  if (ended) $('error').textContent = 'The match is over: the host left or the connection was lost.';
+})().catch(fail);
+</script>
+</body>
+</html>
