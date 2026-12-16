@@ -18,34 +18,25 @@
 const netplay = (() => {
   const PORT = 23513;
   const HOST_IP = '10.0.0.1', HOST_ADDR = `${HOST_IP}:${PORT}`;
-  const GAME_CHANNEL_ID = 1000, LOBBY_CHANNEL_ID = 1002;   // negotiated ids; Trystero's own channel is auto-numbered
+  const GAME_CHANNEL_ID = 1000, LOBBY_CHANNEL_ID = 1002;   // negotiated ids; p2p.js has one too
 
   function deliver(net, from, data) {
     net.inbox.push({ from, data });
     if (net.wake) net.wake();   // ends the engine's wait, if it is in one
   }
 
-  function newRoomCode() {
-    const abc = '23456789abcdefghjkmnpqrstuvwxyz';
-    const r = crypto.getRandomValues(new Uint8Array(12));
-    return [0, 4, 8].map((i) => Array.from(r.slice(i, i + 4), (b) => abc[b % abc.length]).join('')).join('-');
+  // p2p.js finds the other players and connects to them.
+  const p2p = (opts) => import(`./p2p.js?v=${opts.build}`);
+  const room = ({ appId, via, lan, log }) => ({ app: appId, via, lan, log });
+  // connect() with a retry() that works from the start
+  function finding(opts, code, handlers) {
+    let found = null;
+    const p = p2p(opts).then((m) => (found = m.connect(code, room(opts), { onStatus: opts.onStatus, ...handlers })));
+    p.retry = () => { if (found) found.retry(); };
+    return p;
   }
 
-  // Trystero passes the WebRTC connection details over public Nostr relays
-  // or BitTorrent trackers, encrypted with the room code.
-  // opts: appId, via ('torrent' or the default 'nostr'), lan (no STUN), log
-  async function joinRoom(code, opts) {
-    const trystero = await import('./vendor/trystero-0.27.0.mjs');
-    const config = { appId: opts.appId, password: code };
-    if (opts.lan) config.rtcConfig = { iceServers: [] };
-    const room = trystero[opts.via === 'torrent' ? 'torrent' : 'nostr'].joinRoom(config, code);
-    room.onError((e) => opts.log(`[net] ${e.code || ''} ${e.message || e}`));
-    return room;
-  }
-  function openChannels(room, peerId) {
-    const peer = room.getPeers()[peerId];
-    if (!peer || !peer.connection) return null;
-    const pc = peer.connection;
+  function openChannels(pc) {
     const game = pc.createDataChannel('game', { negotiated: true, id: GAME_CHANNEL_ID, ordered: false, maxRetransmits: 0 });
     const lobby = pc.createDataChannel('lobby', { negotiated: true, id: LOBBY_CHANNEL_ID, ordered: true });
     game.binaryType = 'arraybuffer';
@@ -63,9 +54,6 @@ const netplay = (() => {
   // is a connection, onMessage(guest, m), onLeave(guest).
   // A guest is {id, addr, send(m)}.
   async function host(opts) {
-    const code = newRoomCode();
-    const room = await joinRoom(code, opts);
-    const self = await room.getSelf();
     const guests = new Map();   // virtual address -> guest
     const byPeer = new Map();
     const net = { inbox: [], gone: [], wake: null, send: (to, data) => {
@@ -73,53 +61,53 @@ const netplay = (() => {
       if (g && g.ch.game.readyState === 'open') g.ch.game.send(data);
     } };
     let next = 1, closed = false;
-    const leave = (peerId) => {
-      const g = byPeer.get(peerId);
+    const leave = (id) => {
+      const g = byPeer.get(id);
       if (!g) return;
-      byPeer.delete(peerId);
+      byPeer.delete(id);
       guests.delete(g.addr);
       net.gone.push(g.addr);
       opts.log(`[net] ${g.id} left`);
       opts.onLeave(g);
     };
-    room.onPeerJoin(({ peerId }) => {
-      const ch = openChannels(room, peerId);
-      if (!ch) { opts.log(`[net] no direct connection to ${peerId.slice(0, 6)}`); return; }
-      const g = { id: peerId.slice(0, 6), addr: `10.0.1.${next++}:${PORT}`, ch, send: (m) => sendJson(ch.lobby, m) };
+    const onGuest = (id, pc) => {
+      const ch = openChannels(pc);
+      const g = { id: `player ${id}`, addr: `10.0.1.${next++}:${PORT}`, ch, send: (m) => sendJson(ch.lobby, m) };
       if (closed) { allOpen([ch.lobby]).then(() => g.send({ t: 'late' })); return; }
-      byPeer.set(peerId, g);
+      byPeer.set(id, g);
       guests.set(g.addr, g);
       ch.game.addEventListener('message', (e) => deliver(net, g.addr, new Uint8Array(e.data)));
-      ch.lobby.addEventListener('close', () => leave(peerId));
+      ch.lobby.addEventListener('close', () => leave(id));
       onJson(ch.lobby, (m) => opts.onMessage(g, m));
       opts.onConnection(ch.pc, g);
       opts.log(`[net] ${g.id} connected as ${g.addr}`);
-    });
-    room.onPeerLeave(({ peerId }) => leave(peerId));
-    return { net, invite: { join: code, h: self.peerId },
+    };
+    const code = await (await p2p(opts)).host(room(opts), { onGuest, onLeave: leave });
+    return { net, invite: { join: code },
       // No more players: those who arrive now are told the match has begun.
       close: () => { closed = true; } };
   }
 
-  // Guest: resolves once connected, with {net, pc, send(m)}. Callbacks:
-  // onConnection(pc) before the channels open, onMessage(m), onLost().
-  async function connect(code, hostId, opts) {
-    const room = await joinRoom(code, opts);
-    return new Promise((resolve) => {
-      room.onPeerJoin(({ peerId }) => {
-        if (peerId !== hostId) return;   // other guests: not needed
-        const ch = openChannels(room, peerId);
-        if (!ch) { opts.log('[net] could not connect directly to the host'); return; }
-        const net = { inbox: [], gone: [], wake: null, send: (to, data) => { if (ch.game.readyState === 'open') ch.game.send(data); } };
-        ch.game.addEventListener('message', (e) => deliver(net, HOST_ADDR, new Uint8Array(e.data)));
-        onJson(ch.lobby, opts.onMessage);
-        ch.lobby.addEventListener('close', () => { net.gone.push(HOST_ADDR); opts.onLost(); });
-        opts.onConnection(ch.pc);
-        allOpen([ch.game, ch.lobby]).then(() => { opts.log('[net] connected to host'); resolve({ net, pc: ch.pc, send: (m) => sendJson(ch.lobby, m) }); });
-        // Otherwise the host only notices after a timeout.
-        addEventListener('pagehide', () => { ch.lobby.close(); ch.game.close(); ch.pc.close(); });
-      });
-    });
+  // Guest: resolves once connected, with {net, pc, send(m)}. Has retry().
+  // Callbacks: onStatus(text) while looking for the host, onConnection(pc)
+  // before the channels open, onMessage(m), onLost().
+  function connect(code, opts) {
+    let lost = () => {};
+    const found = finding(opts, code, { onLost: () => lost(), setup: (pc) => {
+      const ch = openChannels(pc);
+      const net = { inbox: [], gone: [], wake: null, send: (to, data) => { if (ch.game.readyState === 'open') ch.game.send(data); } };
+      let gone = false;
+      lost = () => { if (gone) return; gone = true; net.gone.push(HOST_ADDR); opts.onLost(); };
+      ch.game.addEventListener('message', (e) => deliver(net, HOST_ADDR, new Uint8Array(e.data)));
+      onJson(ch.lobby, opts.onMessage);
+      ch.lobby.addEventListener('close', lost);
+      opts.onConnection(ch.pc);
+      // Otherwise the host only notices after a timeout.
+      addEventListener('pagehide', () => { ch.lobby.close(); ch.game.close(); ch.pc.close(); });
+      return { ch, net };
+    } });
+    const open = found.then(async ({ ch, net }) => { await allOpen([ch.game, ch.lobby]); return { net, pc: ch.pc, send: (m) => sendJson(ch.lobby, m) }; });
+    return Object.assign(open, { retry: found.retry });
   }
 
   return { HOST_IP, host, connect };
