@@ -138,11 +138,11 @@
 <div id="focus" hidden><b>Click to play</b><span>Esc lets go of the mouse. Shift+Backspace opens the game menu.</span></div>
 <div id="bar" hidden><button id="consolebtn" aria-expanded="false" hidden>Host console</button><button id="fullscreen">Fullscreen</button></div>
 <div id="console" hidden><pre id="consoleout" tabindex="0" aria-label="Console output"></pre><input id="consolein" aria-label="Command" placeholder="Type a command, or help" autocomplete="off" spellcheck="false"></div>
-<script src="peerfiles.js?v=962a64eca4b9"></script>
-<script src="netplay.js?v=962a64eca4b9"></script>
-<script src="files.js?v=962a64eca4b9"></script>
-<script src="art.js?v=962a64eca4b9"></script>
-<script src="menu.js?v=962a64eca4b9"></script>
+<script src="peerfiles.js?v=93eabc4a636e"></script>
+<script src="netplay.js?v=93eabc4a636e"></script>
+<script src="files.js?v=93eabc4a636e"></script>
+<script src="art.js?v=93eabc4a636e"></script>
+<script src="menu.js?v=93eabc4a636e"></script>
 <script>
 'use strict';
 // URL options:
@@ -154,7 +154,7 @@
 const params = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
 const canvas = $('canvas');
-const BUILD = '962a64eca4b9', V = `?v=${BUILD}`;
+const BUILD = '93eabc4a636e', V = `?v=${BUILD}`;
 const netOptions = { appId: 'notblood-web', build: BUILD, via: params.get('via'), lan: params.get('lan') === '1', log };
 
 window.nbLog = [];   // recent output, for debugging
@@ -466,7 +466,8 @@ function loadScript(src) {
 // within limits (it draws in software). It draws any shape undistorted, but
 // below 4:3 its status bar no longer fits, and it refuses anything under
 // 640x400, so those windows get bars instead.
-let maxLines = Number(params.get('lines')) || 1440;
+const MOST_LINES = 1440;
+let maxLines = Number(params.get('lines')) || MOST_LINES;
 const NARROWEST = 4 / 3, WIDEST = 32 / 9, MAX_PIXELS = 3440 * 1440;
 function renderSize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -494,17 +495,33 @@ addEventListener('resize', () => {
 // The game draws in software, so a big window can be too much for a slower
 // computer. If it can't keep up about 60 pictures a second, draw fewer lines.
 // port/web.cpp times the pictures and fits them to the display's rhythm.
-let slow = 0;
+// Browsers run a newly loaded engine slowly until they have optimised it, so
+// the first seconds don't count. When there has been time to spare for a while,
+// try more lines again, waiting longer each time that turned out too many.
+// This goes by the typical picture: a few slow ones are usually something else
+// the computer is doing, which fewer lines wouldn't help. Unless they keep coming:
+// on a fast display those are what spoils the rhythm.
+const sharp = { since: 0, slow: 0, late: 0, calm: 0, need: 4, raised: 0 };
 setInterval(() => {
-  const p = window.nb && nb.nbPace;
-  if (!p || document.hidden || params.has('lines') || !p.slow) return;
-  slow = p.slow > 0.8 * p.most * p.beat ? slow + 1 : 0;
-  if (slow < 3 || canvas.height <= 720) return;
-  slow = 0;
-  maxLines = Math.max(720, Math.round(canvas.height * 0.85));
-  log(`[page] a frame takes ${p.slow.toFixed(1)} ms: drawing ${maxLines} lines instead of ${canvas.height}`);
-  p.slow = 0; p.work = []; p.need = 3;
-  nb._nb_resize(...renderSize());
+  if (!window.nb || !nb.nbPace || document.hidden || params.has('lines')) { sharp.since = 0; return; }
+  const now = performance.now(), p = nb.nbPace, ms = p.typical, worst = p.slow, allowed = p.most * p.beat, lines = canvas.height;
+  sharp.since ||= now;
+  p.typical = 0;                          // each measurement counts once
+  if (!ms || now - sharp.since < 8000) return;
+  const set = (n, why) => {
+    maxLines = n; sharp.slow = sharp.late = sharp.calm = 0; p.work = []; p.need = 3;
+    log(`[page] a frame takes ${ms.toFixed(1)} to ${worst.toFixed(1)} ms: ${why} ${n} lines instead of ${lines}`);
+    nb._nb_resize(...renderSize());
+  };
+  sharp.slow = ms > .8 * allowed ? sharp.slow + 1 : 0;
+  sharp.late = worst > .83 * allowed ? sharp.late + 1 : Math.max(0, sharp.late - 1);
+  if ((sharp.slow >= 3 || sharp.late >= 5) && lines > 720) {
+    if (now - sharp.raised < 30000) sharp.need = Math.min(120, sharp.need * 5);
+    set(Math.max(720, Math.round(lines * .85)), 'drawing only');
+    return;
+  }
+  sharp.calm = maxLines < MOST_LINES && ms < .7 * allowed && worst < .8 * allowed ? sharp.calm + 1 : 0;
+  if (sharp.calm >= sharp.need) { sharp.raised = now; set(Math.min(MOST_LINES, Math.ceil(lines / .85)), 'back up to'); }
 }, 2000);
 
 const CFG = '/home/blood/.config/notblood/notblood.cfg';
