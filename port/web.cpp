@@ -48,19 +48,64 @@ EM_JS(void, js_show, (const uint8_t *pix, int w, int h, const uint8_t *pal, floa
     s.upload = performance.now() - began;
 });
 
+// Waits for the display's next frame, and keeps an even rhythm. On a fast
+// display (144 Hz, say) drawing can take longer than one refresh but less than
+// two. Showing each picture as soon as it's done would leave some up for one
+// refresh and others for two, which looks like stutter; so then every picture
+// gets two. Never fewer than about 60 a second: the page lowers the
+// resolution instead (see index.html).
+//
 // Browsers stop display frames for hidden tabs and slow page timers to one a
 // second, so while hidden the beat comes from a timer in a small Worker.
 EM_ASYNC_JS(void, js_next_frame, (), {
     await new Promise((resolve) => {
+        const p = Module.nbPace ??= { beat: 1000 / 60, every: 1, most: 1, slow: 0, began: 0, last: 0, held: 0, good: 0, need: 3, gaps: [], work: [] };
+        if (Module.nbLast) p.work.push(performance.now() - Module.nbLast - p.held);
+        p.held = 0;
+        if (p.work.length >= 90) {
+            p.slow = p.work.sort((a, b) => a - b)[80];      // 9 in 10 are faster than this
+            p.work = [];
+            p.most = Math.max(1, Math.floor(17.5 / p.beat));
+            const fits = Math.ceil(p.slow / (0.97 * p.beat));
+            // Faster again only after a while with room to spare, and longer each time it didn't last
+            if (fits > p.every) { if (p.every < p.most) p.need = Math.min(40, p.need * 2); p.every = Math.min(p.most, fits); p.good = 0; }
+            else if (Math.ceil(p.slow / (0.85 * p.beat)) < p.every) { if (++p.good >= p.need) { p.every--; p.good = 0; } }
+            else p.good = 0;
+        }
         if (!Module.nbBeat) {
             Module.nbBeat = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 16)'], { type: 'text/javascript' })));
             Module.nbBeat.onmessage = () => { if (document.hidden && Module.nbWake && performance.now() - Module.nbLast >= 30) Module.nbWake(); };
         }
         let id = 0;
         const done = () => { Module.nbWake = null; cancelAnimationFrame(id); Module.nbLast = performance.now(); resolve(); };
+        const refresh = (t) => {
+            // The display's own rhythm is the shortest gap that keeps coming back
+            const gap = t - p.last;
+            p.last = t;
+            if (gap > 2 && gap < 40) p.gaps.push(gap);
+            if (p.gaps.length >= 60) { p.beat = p.gaps.sort((a, b) => a - b)[12]; p.gaps = []; }
+            if (t - p.began < (p.every - 0.5) * p.beat) { id = requestAnimationFrame(refresh); return; }
+            p.began = t;
+            done();
+        };
         Module.nbWake = done;
-        id = requestAnimationFrame(done);
+        id = requestAnimationFrame(refresh);
     });
+});
+
+// When each picture gets two refreshes, one that's done early would also be
+// seen a refresh early. Returns whether to hold it back until the next.
+EM_JS(int, js_early, (), {
+    const p = Module.nbPace;
+    return p && p.every > 1 && !document.hidden && performance.now() - p.began < (p.every - 1) * p.beat ? 1 : 0;
+});
+EM_ASYNC_JS(void, js_hold, (), {
+    const from = performance.now();
+    await new Promise((resolve) => {
+        const id = requestAnimationFrame((t) => { Module.nbPace.last = t; clearTimeout(late); resolve(); });
+        const late = setTimeout(() => { cancelAnimationFrame(id); resolve(); }, 50);    // the tab was hidden meanwhile
+    });
+    Module.nbPace.held = performance.now() - from;
 });
 
 EM_ASYNC_JS(void, js_breathe, (), {
@@ -72,18 +117,28 @@ EM_ASYNC_JS(void, js_breathe, (), {
 });
 
 static double lastYield;
+static bool drawing;   // between web_BeginFrame and web_ShowFrame
 unsigned web_turns = 1;
 
 void web_ShowFrame(const uint8_t *pixels, int w, int h, const uint8_t *palette, float gamma, float contrast, float saturation)
 {
+    drawing = false;
+    if (js_early()) js_hold();
     if (pixels) js_show(pixels, w, h, palette, gamma, contrast, saturation);
     js_next_frame();
     web_turns++;
     lastYield = emscripten_get_now();
 }
 
+void web_BeginFrame(void) { drawing = true; }
+
 void web_Yield(void)
 {
+    // Letting the browser go on while a picture is being made would make it miss
+    // its refresh, or be drawn over before it was ever seen. If it takes this
+    // long, something is waiting.
+    if (drawing && emscripten_get_now() - lastYield < 250) return;
+    drawing = false;
     if (emscripten_get_now() - lastYield < 8) return;
     js_breathe();
     web_turns++;
