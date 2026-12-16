@@ -130,7 +130,7 @@
       <p id="status" role="status">The host needs to keep their page open.</p>
       <ul id="others"></ul>
     </div>
-    <div class="items"><button class="item" id="cancel" hidden>Use my own files instead</button></div>
+    <div class="items"><button class="item" id="again" hidden>Try again</button><button class="item" id="cancel" hidden>Use my own files instead</button></div>
   </section>
   <p id="error" class="msg" role="alert"></p>
   <footer><a href="SOURCE.md">Source and licences</a></footer>
@@ -146,7 +146,7 @@
 <script>
 'use strict';
 // URL options:
-//   join=<code>&h=<host peer id>   join a hosted match (from the invite link)
+//   join=<code>   join a hosted match (from the invite link)
 //   via=torrent   WebRTC signalling over BitTorrent trackers (default Nostr)
 //   lan=1         no STUN: only players on the same network can connect
 //   lines=<n>     most lines to render (default 1440)
@@ -155,7 +155,7 @@ const params = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
 const canvas = $('canvas');
 const BUILD = '@BUILD@', V = `?v=${BUILD}`;
-const netOptions = { appId: 'notblood-web', via: params.get('via'), lan: params.get('lan') === '1', log };
+const netOptions = { appId: 'notblood-web', build: BUILD, via: params.get('via'), lan: params.get('lan') === '1', log };
 
 window.nbLog = [];   // recent output, for debugging
 function log(text) {
@@ -387,7 +387,7 @@ function waiting(title, text = '') {
   show('waiting');
   bloodMenu.label($('waittitle'), title);
   $('status').textContent = text;
-  $('progress').hidden = $('cancel').hidden = true;
+  $('progress').hidden = $('cancel').hidden = $('again').hidden = true;
 }
 async function joinMatch() {
   await ready;
@@ -396,7 +396,8 @@ async function joinMatch() {
   let filesChannel = null, started = false, stopped = false;
   const stop = (why) => { if (stopped || started) return; stopped = true; waiting('No match', why); $('others').textContent = ''; };
   waiting('Connecting to the host', 'The host needs to keep their page open.');
-  const link = await netplay.connect(params.get('join'), params.get('h'), { ...netOptions,
+  const finding = netplay.connect(params.get('join'), { ...netOptions,
+    onStatus: (text) => { if (text) $('status').textContent = text; $('again').hidden = !text; },
     onConnection: (pc) => (filesChannel = peerFilesChannel(pc)),
     onMessage: (m) => {
       if (m.t === 'players' && !started) drawList($('others'), m.list || []);
@@ -417,6 +418,8 @@ async function joinMatch() {
       if (window.nb) nb.FS.syncfs(false, go); else go();
     },
   });
+  $('again').onclick = () => finding.retry();
+  const link = await finding;
   const hello = (isReady) => link.send({ t: 'hello', name, ready: isReady, build: BUILD });
   const complete = async () => !(await bloodFiles.missing('base')).length;
   hello(false);
@@ -753,7 +756,7 @@ addEventListener('keydown', (e) => {
   const ended = params.has('ended');
   if (ended) history.replaceState(null, '', location.pathname);
   await ready;
-  if (params.has('join') && params.has('h')) { show('joining'); return; }
+  if (params.has('join')) { show('joining'); return; }
   // First things first: there's no game without the files.
   if ((await bloodFiles.missing('base')).length) await askForFiles(false);
   show('home');

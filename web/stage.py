@@ -62,7 +62,7 @@ def main():
         shutil.copy(src, OUT)
     shutil.copy(os.path.join(ENGINE, "notblood.pk3"), OUT)
     scripts = ("peerfiles.js", "netplay.js", "files.js", "art.js", "menu.js")
-    for f in scripts + ("SOURCE.md", "blood-files.json"):
+    for f in scripts + ("p2p.js", "SOURCE.md", "blood-files.json"):
         shutil.copy(os.path.join(WEB, f), OUT)
     shutil.copytree(os.path.join(WEB, "vendor"), os.path.join(OUT, "vendor"))
     lic = os.path.join(OUT, "licenses")
