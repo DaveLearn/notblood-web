@@ -59,11 +59,12 @@ EM_JS(void, js_show, (const uint8_t *pix, int w, int h, const uint8_t *pal, floa
 // second, so while hidden the beat comes from a timer in a small Worker.
 EM_ASYNC_JS(void, js_next_frame, (), {
     await new Promise((resolve) => {
-        const p = Module.nbPace ??= { beat: 1000 / 60, every: 1, most: 1, slow: 0, began: 0, last: 0, held: 0, good: 0, need: 3, gaps: [], work: [] };
+        const p = Module.nbPace ??= { beat: 1000 / 60, every: 1, most: 1, slow: 0, typical: 0, began: 0, last: 0, held: 0, good: 0, need: 3, gaps: [], work: [] };
         if (Module.nbLast) p.work.push(performance.now() - Module.nbLast - p.held);
         p.held = 0;
         if (p.work.length >= 90) {
             p.slow = p.work.sort((a, b) => a - b)[80];      // 9 in 10 are faster than this
+            p.typical = p.work[45];
             p.work = [];
             p.most = Math.max(1, Math.floor(17.5 / p.beat));
             const fits = Math.ceil(p.slow / (0.97 * p.beat));
