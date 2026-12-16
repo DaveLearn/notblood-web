@@ -138,11 +138,11 @@
 <div id="focus" hidden><b>Click to play</b><span>Esc lets go of the mouse. Shift+Backspace opens the game menu.</span></div>
 <div id="bar" hidden><button id="consolebtn" aria-expanded="false" hidden>Host console</button><button id="fullscreen">Fullscreen</button></div>
 <div id="console" hidden><pre id="consoleout" tabindex="0" aria-label="Console output"></pre><input id="consolein" aria-label="Command" placeholder="Type a command, or help" autocomplete="off" spellcheck="false"></div>
-<script src="peerfiles.js?v=be9794736d52"></script>
-<script src="netplay.js?v=be9794736d52"></script>
-<script src="files.js?v=be9794736d52"></script>
-<script src="art.js?v=be9794736d52"></script>
-<script src="menu.js?v=be9794736d52"></script>
+<script src="peerfiles.js?v=962a64eca4b9"></script>
+<script src="netplay.js?v=962a64eca4b9"></script>
+<script src="files.js?v=962a64eca4b9"></script>
+<script src="art.js?v=962a64eca4b9"></script>
+<script src="menu.js?v=962a64eca4b9"></script>
 <script>
 'use strict';
 // URL options:
@@ -154,7 +154,7 @@
 const params = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
 const canvas = $('canvas');
-const BUILD = 'be9794736d52', V = `?v=${BUILD}`;
+const BUILD = '962a64eca4b9', V = `?v=${BUILD}`;
 const netOptions = { appId: 'notblood-web', build: BUILD, via: params.get('via'), lan: params.get('lan') === '1', log };
 
 window.nbLog = [];   // recent output, for debugging
@@ -492,21 +492,18 @@ addEventListener('resize', () => {
 });
 
 // The game draws in software, so a big window can be too much for a slower
-// computer: frames that miss the display's beat halve the frame rate. If that
-// keeps happening, draw fewer lines.
-const pace = { frames: 0, work: 0, slow: 0 };
+// computer. If it can't keep up about 60 pictures a second, draw fewer lines.
+// port/web.cpp times the pictures and fits them to the display's rhythm.
+let slow = 0;
 setInterval(() => {
-  const s = window.nb && nb.nbScreen;
-  if (!s || document.hidden || params.has('lines')) { pace.frames = 0; return; }
-  const n = s.frames - pace.frames, ms = (s.work - pace.work) / n;
-  const first = !pace.frames;
-  pace.frames = s.frames; pace.work = s.work;
-  if (first || n < 20) return;
-  pace.slow = ms > 14 ? pace.slow + 1 : 0;   // a 60 Hz display allows 16.7
-  if (pace.slow < 3 || canvas.height <= 720) return;
-  pace.slow = 0;
+  const p = window.nb && nb.nbPace;
+  if (!p || document.hidden || params.has('lines') || !p.slow) return;
+  slow = p.slow > 0.8 * p.most * p.beat ? slow + 1 : 0;
+  if (slow < 3 || canvas.height <= 720) return;
+  slow = 0;
   maxLines = Math.max(720, Math.round(canvas.height * 0.85));
-  log(`[page] a frame takes ${ms.toFixed(1)} ms: drawing ${maxLines} lines instead of ${canvas.height}`);
+  log(`[page] a frame takes ${p.slow.toFixed(1)} ms: drawing ${maxLines} lines instead of ${canvas.height}`);
+  p.slow = 0; p.work = []; p.need = 3;
   nb._nb_resize(...renderSize());
 }, 2000);
 
