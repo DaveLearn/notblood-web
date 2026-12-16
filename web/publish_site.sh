@@ -16,6 +16,6 @@ git -C "$SITE" config user.name "$(git -C "$ROOT" config user.name)"
 git -C "$SITE" config user.email "$(git -C "$ROOT" config user.email)"
 cd "$SITE"
 git add -A
-if git diff --cached --quiet; then echo "site unchanged"; exit 0; fi
-git commit -q -m "${1:-Build from $(git -C "$ROOT" rev-parse --short HEAD)}"
+if git diff --cached --quiet; then echo "site unchanged"; else git commit -q -m "${1:-Build from $(git -C "$ROOT" rev-parse --short HEAD)}"; fi
+# Also sends a commit that an earlier run could not
 git push -u origin gh-pages
